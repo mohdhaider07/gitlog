@@ -351,12 +351,12 @@ export function BranchDetailPanel({
                 </dd>
 
                 <dt className="text-slate-500">Approx date</dt>
-                <dd className="font-mono text-slate-900 tabular-nums">
+                <dd className="min-w-0 break-all font-mono text-slate-900 tabular-nums">
                   {branch.checkedOut.approxDate}
                 </dd>
 
                 <dt className="text-slate-500">Method</dt>
-                <dd className="font-mono text-slate-700">{branch.checkedOut.method}</dd>
+                <dd className="min-w-0 break-all font-mono text-slate-700">{branch.checkedOut.method}</dd>
 
                 <dt className="text-slate-500">Unique commits</dt>
                 <dd className="font-mono text-slate-900 tabular-nums">
@@ -500,7 +500,7 @@ export function BranchDetailPanel({
           )}
         </section>
 
-        {/* 3b. Multi-Hop Integration Paths (Local Merge -> Later PR) */}
+        {/* 3b. Multi-Hop Integration Paths */}
         {branch.integrationPath && branch.integrationPath.length > 0 && (
           <section className="space-y-2.5 border-t border-slate-200 pt-5">
             <div className="flex items-center justify-between">
@@ -511,56 +511,64 @@ export function BranchDetailPanel({
                   <span className="tabular-nums">{branch.integrationPath.length}</span>)
                 </h3>
               </div>
-              <span className="text-xs text-slate-400">Multi-hop local → PR</span>
+              <span className="text-xs text-slate-400">2-hop merge chains</span>
             </div>
 
             <ul className="max-h-60 overflow-y-auto divide-y divide-slate-200 rounded-lg border border-slate-200">
-              {branch.integrationPath.map((ip, idx) => (
-                <li
-                  key={`${ip.viaCommit}-${ip.thenCommit}-${ip.thenIntoBranch}-${idx}`}
-                  className="p-2.5 space-y-1.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center gap-1 font-mono">
-                    <span className="text-slate-600">via</span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectBranch(ip.viaBranch)}
-                      className="break-all text-left font-semibold text-pink-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600"
-                    >
-                      {formatOriginBranch(ip.viaBranch)}
-                    </button>
-                    <ArrowRight className="h-3 w-3 shrink-0 text-amber-600" />
-                    <button
-                      type="button"
-                      onClick={() => onSelectBranch(ip.thenIntoBranch)}
-                      className="break-all text-left font-semibold text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600"
-                    >
-                      {formatOriginBranch(ip.thenIntoBranch)}
-                    </button>
-                    {ip.thenPr != null && (
-                      <a
-                        href={`${data.meta.repoUrl}/pull/${ip.thenPr}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ml-1 inline-flex items-center gap-0.5 font-mono font-semibold text-emerald-700 hover:underline"
+              {branch.integrationPath.map((ip, idx) => {
+                const viaIsLocal = ip.viaKind === 'direct_merge';
+                const thenIsLocal = ip.thenKind === 'direct_merge';
+                return (
+                  <li
+                    key={`${ip.viaCommit}-${ip.thenCommit}-${ip.thenIntoBranch}-${idx}`}
+                    className="p-2.5 space-y-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-1 font-mono">
+                      <span className="text-slate-600">via</span>
+                      <button
+                        type="button"
+                        onClick={() => onSelectBranch(ip.viaBranch)}
+                        className={`break-all text-left font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                          viaIsLocal ? 'text-pink-700' : 'text-emerald-700'
+                        }`}
                       >
-                        PR #{ip.thenPr}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-slate-500">
-                    <span>
-                      {ip.viaCommit} ({formatIsoShort(ip.viaAt)})
-                    </span>
-                    <span>→</span>
-                    <span>
-                      {ip.thenCommit} ({formatIsoShort(ip.thenAt)})
-                    </span>
-                  </div>
-                  <p className="text-[11px] leading-snug text-slate-600">{ip.summary}</p>
-                </li>
-              ))}
+                        {formatOriginBranch(ip.viaBranch)}
+                      </button>
+                      <ArrowRight className="h-3 w-3 shrink-0 text-amber-600" />
+                      <button
+                        type="button"
+                        onClick={() => onSelectBranch(ip.thenIntoBranch)}
+                        className={`break-all text-left font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                          thenIsLocal ? 'text-pink-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatOriginBranch(ip.thenIntoBranch)}
+                      </button>
+                      {ip.thenPr != null && (
+                        <a
+                          href={`${data.meta.repoUrl}/pull/${ip.thenPr}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-1 inline-flex items-center gap-0.5 font-mono font-semibold text-emerald-700 hover:underline"
+                        >
+                          PR #{ip.thenPr}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-slate-500">
+                      <span>
+                        {ip.viaCommit} ({formatIsoShort(ip.viaAt)})
+                      </span>
+                      <span>→</span>
+                      <span>
+                        {ip.thenCommit} ({formatIsoShort(ip.thenAt)})
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-snug text-slate-600">{ip.summary}</p>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}

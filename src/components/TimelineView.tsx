@@ -71,12 +71,18 @@ export function TimelineView({
                 (ev.details as MergedIntoEntry).commit?.subject ||
                 '')
             : ((ev.details as CheckedOutInfo).firstUniqueCommit?.subject || '');
+        const commitShort =
+          ev.type === 'merged'
+            ? ((ev.details as MergedIntoEntry).commit?.short ?? '')
+            : ((ev.details as CheckedOutInfo).firstUniqueCommit?.short ?? '');
         const matchesQuery =
           prPrimary.includes(q) ||
           prNums.includes(q) ||
+          commitShort.toLowerCase().includes(q) ||
           ev.branch.toLowerCase().includes(q) ||
           (ev.fromBranch?.toLowerCase().includes(q) ?? false) ||
           (ev.intoBranch?.toLowerCase().includes(q) ?? false) ||
+          ev.summary.toLowerCase().includes(q) ||
           subject.toLowerCase().includes(q);
         if (!matchesQuery) return false;
       }

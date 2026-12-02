@@ -53,25 +53,25 @@ interface HoveredEventTooltip {
   clientY: number;
 }
 
-const CORE_TRUNKS = [
+const PRIMARY_TRUNKS = [
   'main',
+  'dev',
   'pre-release-261126',
   'pre-release-261130',
-  'FAT',
-  'dev',
 ];
 
 const DEFAULT_BRANCHES = [
   'main',
+  'dev',
   'pre-release-261126',
   'pre-release-261130',
-  'FAT',
-  'dev',
+  'feat/ewh-78-funds',
+  'feature/ewh-79-funds-subscription',
+  'feature/ewh-refactor-style',
   'feature/ewh-174',
   'chore/1130-ewh-174-pre-release',
   'chore/upgrade-next-16.4.1',
   'chore/merge-ewh-174-into-pre-release-261126',
-  'feature/ewh-refactor-style',
   'feature/ewh-142-message-center',
 ];
 
@@ -156,7 +156,7 @@ export function BranchGraph({
     return map;
   }, [data.branches]);
 
-  // All origin branch names (42 active + any historical PR refs in mergeEdges)
+  // All origin branch names (active branches + any historical PR refs in mergeEdges)
   const allOriginNames = useMemo(() => {
     const set = new Set<string>(data.branches.map((b) => b.name));
     data.diagram.mergeEdges.forEach((e) => {
@@ -165,6 +165,25 @@ export function BranchGraph({
     });
     return Array.from(set);
   }, [data.branches, data.diagram.mergeEdges]);
+
+  const coreTrunks = useMemo(
+    () => PRIMARY_TRUNKS.filter((name) => branchMap.has(name)),
+    [branchMap]
+  );
+
+  const inferenceTrunks = useMemo(() => {
+    const raw = (data.meta.trunksUsedForInference ?? []).filter((n) => branchMap.has(n));
+    return raw.slice().sort((a, b) => {
+      const ia = PRIMARY_TRUNKS.indexOf(a);
+      const ib = PRIMARY_TRUNKS.indexOf(b);
+      if (ia !== -1 || ib !== -1) {
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      }
+      return a.localeCompare(b);
+    });
+  }, [data.meta.trunksUsedForInference, branchMap]);
 
   // Deterministic unique color for every origin branch
   const colorMap = useMemo(() => buildBranchColorMap(allOriginNames), [allOriginNames]);
@@ -190,14 +209,21 @@ export function BranchGraph({
 
   const selectedSet = useMemo(() => new Set(selectedChips), [selectedChips]);
 
-  // Sort branches for the chip list: Trunks first, then active branches alphabetically
+  // Sort branches for the chip list: Primary trunks first, then other inference trunks, then alphabetically
   const orderedAllBranches = useMemo(() => {
     return data.branches
       .map((b) => b.name)
       .slice()
       .sort((a, b) => {
-        const ia = CORE_TRUNKS.indexOf(a);
-        const ib = CORE_TRUNKS.indexOf(b);
+        const pa = PRIMARY_TRUNKS.indexOf(a);
+        const pb = PRIMARY_TRUNKS.indexOf(b);
+        if (pa !== -1 || pb !== -1) {
+          if (pa === -1) return 1;
+          if (pb === -1) return -1;
+          return pa - pb;
+        }
+        const ia = inferenceTrunks.indexOf(a);
+        const ib = inferenceTrunks.indexOf(b);
         if (ia !== -1 || ib !== -1) {
           if (ia === -1) return 1;
           if (ib === -1) return -1;
@@ -205,7 +231,7 @@ export function BranchGraph({
         }
         return a.localeCompare(b);
       });
-  }, [data.branches]);
+  }, [data.branches, inferenceTrunks]);
 
   const visibleChips = useMemo(() => {
     const q = chipSearch.trim().toLowerCase();
@@ -240,11 +266,18 @@ export function BranchGraph({
     setSelectedChips(Array.from(next));
   };
 
-  // Order the active lanes cleanly: core trunks first, then by parent & earliest date
+  // Order the active lanes cleanly: primary trunks first, then inference trunks, then by parent & name
   const activeLanes = useMemo(() => {
     return selectedChips.slice().sort((a, b) => {
-      const ia = CORE_TRUNKS.indexOf(a);
-      const ib = CORE_TRUNKS.indexOf(b);
+      const pa = PRIMARY_TRUNKS.indexOf(a);
+      const pb = PRIMARY_TRUNKS.indexOf(b);
+      if (pa !== -1 || pb !== -1) {
+        if (pa === -1) return 1;
+        if (pb === -1) return -1;
+        return pa - pb;
+      }
+      const ia = inferenceTrunks.indexOf(a);
+      const ib = inferenceTrunks.indexOf(b);
       if (ia !== -1 || ib !== -1) {
         if (ia === -1) return 1;
         if (ib === -1) return -1;
@@ -252,12 +285,12 @@ export function BranchGraph({
       }
       const ba = branchMap.get(a);
       const bb = branchMap.get(b);
-      const pa = ba?.checkedOut?.fromBranch ?? '';
-      const pb = bb?.checkedOut?.fromBranch ?? '';
-      if (pa !== pb) return pa.localeCompare(pb);
+      const parA = ba?.checkedOut?.fromBranch ?? '';
+      const parB = bb?.checkedOut?.fromBranch ?? '';
+      if (parA !== parB) return parA.localeCompare(parB);
       return a.localeCompare(b);
     });
-  }, [selectedChips, branchMap]);
+  }, [selectedChips, branchMap, inferenceTrunks]);
 
   const timelineWidth = Math.round(BASE_TIMELINE_WIDTH * hZoom);
 
@@ -279,24 +312,13 @@ export function BranchGraph({
       if (!Number.isNaN(t)) timestamps.push(t);
     };
 
-    // Always include overall repo min/max + month ticks so axis stays consistent across chip toggles
+    // Collect real dataset timestamps only so rank-blended spacing reflects actual repo events
     data.branches.forEach((b) => {
       pushIso(b.tip.date);
       pushIso(b.checkedOut?.approxDate);
     });
     data.diagram.checkedOutEdges.forEach((e) => pushIso(e.checkedOutApproxDate));
     data.diagram.mergeEdges.forEach((e) => pushIso(e.date));
-
-    const monthAnchorList = [
-      { label: '2026-03', iso: '2026-03-03T07:44:39+08:00' },
-      { label: '2026-06', iso: '2026-06-29T15:25:20+08:00' },
-      { label: '2026-08', iso: '2026-08-03T09:34:23+08:00' },
-      { label: '2026-09', iso: '2026-09-04T13:11:43+08:00' },
-      { label: '2026-10', iso: '2026-10-01T11:37:58+05:30' },
-      { label: '2026-11', iso: '2026-11-02T11:14:59+08:00' },
-      { label: '2026-11-30', iso: '2026-11-30T15:50:33+08:00' },
-    ];
-    monthAnchorList.forEach((m) => pushIso(m.iso));
 
     const uniqueSortedTs = Array.from(new Set(timestamps)).sort((a, b) => a - b);
     const minTs = uniqueSortedTs[0] ?? Date.now();
@@ -306,22 +328,89 @@ export function BranchGraph({
     const padRight = 230;
     const drawable = Math.max(320, timelineWidth - padLeft - padRight);
 
+    const tsToX = (ts: number): number => {
+      if (uniqueSortedTs.length <= 1) return padLeft + drawable * 0.5;
+      let rankFrac: number;
+      if (ts <= minTs) {
+        rankFrac = 0;
+      } else if (ts >= maxTs) {
+        rankFrac = 1;
+      } else {
+        let lo = 0;
+        let hi = uniqueSortedTs.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (uniqueSortedTs[mid] < ts) lo = mid + 1;
+          else hi = mid;
+        }
+        const t1 = uniqueSortedTs[lo];
+        const t0 = uniqueSortedTs[Math.max(0, lo - 1)];
+        const seg = t1 > t0 ? (ts - t0) / (t1 - t0) : 0;
+        const idxFrac = Math.max(0, lo - 1) + seg;
+        rankFrac = idxFrac / (uniqueSortedTs.length - 1);
+      }
+      const linearFrac = Math.min(1, Math.max(0, (ts - minTs) / span));
+      const blended = 0.72 * rankFrac + 0.28 * linearFrac;
+      return padLeft + blended * drawable;
+    };
+
     const timeToX = (iso: string | null | undefined): number => {
       if (!iso) return padLeft;
       const ts = new Date(iso).getTime();
       if (Number.isNaN(ts)) return padLeft;
-      let lo = 0;
-      let hi = uniqueSortedTs.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (uniqueSortedTs[mid] < ts) lo = mid + 1;
-        else hi = mid;
-      }
-      const rankFrac = uniqueSortedTs.length > 1 ? lo / (uniqueSortedTs.length - 1) : 0.5;
-      const linearFrac = (ts - minTs) / span;
-      const blended = 0.72 * rankFrac + 0.28 * linearFrac;
-      return padLeft + blended * drawable;
+      return tsToX(ts);
     };
+
+    // Build dynamic month ticks across [minTs, maxTs] (in +08:00 repo calendar months)
+    const rawTicks: { label: string; x: number }[] = [];
+    const offsetMs = 8 * 60 * 60 * 1000;
+    const minLocal = new Date(minTs + offsetMs);
+    const maxLocal = new Date(maxTs + offsetMs);
+    const minLabel = minLocal.toISOString().slice(0, 7);
+    rawTicks.push({ label: minLabel, x: tsToX(minTs) });
+
+    let curY = minLocal.getUTCFullYear();
+    let curM = minLocal.getUTCMonth() + 1;
+    if (curM > 11) {
+      curY += 1;
+      curM = 0;
+    }
+    const endY = maxLocal.getUTCFullYear();
+    const endM = maxLocal.getUTCMonth();
+    while (curY < endY || (curY === endY && curM <= endM)) {
+      const mStr = String(curM + 1).padStart(2, '0');
+      const boundaryIso = `${curY}-${mStr}-01T00:00:00+08:00`;
+      const boundaryTs = new Date(boundaryIso).getTime();
+      if (boundaryTs > minTs && boundaryTs <= maxTs) {
+        rawTicks.push({ label: `${curY}-${mStr}`, x: tsToX(boundaryTs) });
+      }
+      curM += 1;
+      if (curM > 11) {
+        curY += 1;
+        curM = 0;
+      }
+    }
+    const maxDayLabel = maxLocal.toISOString().slice(0, 10);
+    rawTicks.push({ label: maxDayLabel, x: tsToX(maxTs) });
+
+    const ticks: { label: string; x: number }[] = [];
+    rawTicks.forEach((tick, i) => {
+      const isLast = i === rawTicks.length - 1;
+      if (ticks.length === 0) {
+        ticks.push(tick);
+        return;
+      }
+      const prev = ticks[ticks.length - 1];
+      if (tick.x - prev.x >= 60) {
+        ticks.push(tick);
+      } else if (isLast && ticks.length > 1) {
+        // Keep the final repo-end date if it replaces a very close month start
+        const prevPrev = ticks[ticks.length - 2];
+        if (tick.x - prevPrev.x >= 60) {
+          ticks[ticks.length - 1] = tick;
+        }
+      }
+    });
 
     // Compute each selected branch's horizontal span [xStart, xEnd]
     const layouts = activeLanes.map((name, idx) => {
@@ -352,7 +441,7 @@ export function BranchGraph({
         color,
         branch: b,
         xStart: minX,
-        xEnd: Math.max(minX + 44, maxX),
+        xEnd: Math.max(minX + 18, maxX),
         xCheckout,
         xTip,
       };
@@ -360,22 +449,25 @@ export function BranchGraph({
 
     const lMap = new Map(layouts.map((l) => [l.name, l]));
 
-    // Checkout edges between selected branches (exclude self-loops where from === to)
-    const betweenCo = showCheckoutEdges
-      ? data.diagram.checkedOutEdges
-          .filter((e) => e.from !== e.to && lMap.has(e.from) && lMap.has(e.to))
-          .map((e, idx) => ({
-            edge: e,
-            key: `co-${e.from}-${e.to}-${idx}`,
-            x: timeToX(e.checkedOutApproxDate),
-            color: e.visual?.suggestedColor ?? checkoutColor,
-            fromLane: lMap.get(e.from)!,
-            toLane: lMap.get(e.to)!,
-          }))
-      : [];
+    // Track placed badge rectangles across merge & checkout edges to avoid text collisions
+    interface BadgeBox {
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+    const placedBadges: BadgeBox[] = [];
+    const overlapsExisting = (box: BadgeBox): boolean =>
+      placedBadges.some(
+        (b) =>
+          box.x1 < b.x2 + 4 &&
+          box.x2 + 4 > b.x1 &&
+          box.y1 < b.y2 + 3 &&
+          box.y2 + 3 > b.y1
+      );
 
     // Merge edges between selected branches (both PR merges & local/direct merges)
-    const betweenMg = data.diagram.mergeEdges
+    const rawBetweenMg = data.diagram.mergeEdges
       .filter((e) => {
         if (!lMap.has(e.from) || !lMap.has(e.to)) return false;
         const isLocal = isLocalBranchMergeEdge(e);
@@ -396,7 +488,148 @@ export function BranchGraph({
           fromLane: lMap.get(e.from)!,
           toLane: lMap.get(e.to)!,
         };
-      });
+      })
+      .sort((a, b) => a.x - b.x);
+
+    // Assign fanned bows & collision-free badge positions for dense merge bundles
+    const pairRecentXs = new Map<string, number[]>();
+    const betweenMg = rawBetweenMg.map((item) => {
+      const { edge, x, isPr, fromLane, toLane } = item;
+      const y1 = fromLane.y;
+      const y2 = toLane.y;
+      const isSelf = edge.from === edge.to;
+      const pairKey =
+        fromLane.row <= toLane.row
+          ? `${edge.from}|${edge.to}`
+          : `${edge.to}|${edge.from}`;
+      const prevXs = pairRecentXs.get(pairKey) ?? [];
+      const nearbyCount = prevXs.filter((px) => Math.abs(x - px) < 56).length;
+      prevXs.push(x);
+      pairRecentXs.set(pairKey, prevXs);
+
+      const labelText = isPr ? `PR #${edge.primaryPr}` : `Local ${edge.hash}`;
+      const badgeW = Math.max(66, labelText.length * 6.6 + 16);
+
+      let pathD: string;
+      let baseLabelX: number;
+      let baseLabelY: number;
+
+      if (isSelf) {
+        const lift = 28 + (nearbyCount % 3) * 16;
+        pathD = `M ${x - 16} ${y1} C ${x - 16} ${y1 - lift}, ${x + 16} ${y1 - lift}, ${x} ${y1}`;
+        baseLabelX = x;
+        baseLabelY = y1 - lift + 2;
+      } else {
+        const dy = Math.abs(y2 - y1);
+        const baseBow = Math.min(64, Math.max(24, dy * 0.16));
+        const bowStep = nearbyCount === 0 ? 0 : (nearbyCount % 2 === 1 ? 1 : -1) * Math.ceil(nearbyCount / 2) * 20;
+        const bow = Math.max(-72, Math.min(110, baseBow + bowStep));
+        const signBow = bow === 0 ? baseBow : bow;
+        pathD = `M ${x} ${y1} C ${x + signBow} ${y1}, ${x + signBow} ${y2}, ${x} ${y2}`;
+        baseLabelX = x + signBow * 0.72;
+        baseLabelY = (y1 + y2) / 2;
+      }
+
+      const clampX = (cx: number) =>
+        Math.max(badgeW / 2 + 8, Math.min(timelineWidth - badgeW / 2 - 8, cx));
+
+      let labelX = clampX(baseLabelX);
+      let labelY = baseLabelY;
+      const minYBound = isSelf ? Math.max(12, y1 - 80) : Math.min(y1, y2) + 14;
+      const maxYBound = isSelf ? y1 - 16 : Math.max(y1, y2) - 14;
+      const yOffsets = [0, -20, 20, -40, 40, -60, 60, -80, 80, -100, 100];
+      const xOffsets = [0, 28, -28, 56, -56];
+
+      let placed = false;
+      for (const dx of xOffsets) {
+        if (placed) break;
+        for (const dyOff of yOffsets) {
+          const candY = baseLabelY + dyOff;
+          if (candY < minYBound || candY > maxYBound) continue;
+          const candX = clampX(baseLabelX + dx);
+          const box: BadgeBox = {
+            x1: candX - badgeW / 2,
+            y1: candY - 9,
+            x2: candX + badgeW / 2,
+            y2: candY + 8,
+          };
+          if (!overlapsExisting(box)) {
+            placedBadges.push(box);
+            labelX = candX;
+            labelY = candY;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (!placed) {
+        placedBadges.push({
+          x1: labelX - badgeW / 2,
+          y1: labelY - 9,
+          x2: labelX + badgeW / 2,
+          y2: labelY + 8,
+        });
+      }
+
+      return {
+        ...item,
+        pathD,
+        labelText,
+        badgeW,
+        labelX,
+        labelY,
+      };
+    });
+
+    // Checkout edges between selected branches (exclude self-loops where from === to)
+    const betweenCo = showCheckoutEdges
+      ? data.diagram.checkedOutEdges
+          .filter((e) => e.from !== e.to && lMap.has(e.from) && lMap.has(e.to))
+          .map((e, idx) => {
+            const fromLane = lMap.get(e.from)!;
+            const toLane = lMap.get(e.to)!;
+            const x = timeToX(e.checkedOutApproxDate);
+            const y1 = fromLane.y;
+            const y2 = toLane.y;
+            const x1 = Math.max(fromLane.xStart, Math.min(fromLane.xEnd, x - 26));
+            const x2 = toLane.xCheckout;
+            const midX = (x1 + x2) / 2;
+            const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+            const badgeW = 88;
+            const baseY = (y1 + y2) / 2;
+            const minYBound = Math.min(y1, y2) + 14;
+            const maxYBound = Math.max(y1, y2) - 14;
+            let labelX = Math.max(badgeW / 2 + 8, Math.min(timelineWidth - badgeW / 2 - 8, midX));
+            let labelY = baseY;
+            const yOffsets = [0, -20, 20, -40, 40, -60, 60];
+            for (const dyOff of yOffsets) {
+              const candY = baseY + dyOff;
+              if (candY < minYBound || candY > maxYBound) continue;
+              const box: BadgeBox = {
+                x1: labelX - badgeW / 2,
+                y1: candY - 9,
+                x2: labelX + badgeW / 2,
+                y2: candY + 8,
+              };
+              if (!overlapsExisting(box)) {
+                placedBadges.push(box);
+                labelY = candY;
+                break;
+              }
+            }
+            return {
+              edge: e,
+              key: `co-${e.from}-${e.to}-${idx}`,
+              x,
+              color: e.visual?.suggestedColor ?? checkoutColor,
+              fromLane,
+              toLane,
+              pathD,
+              labelX,
+              labelY,
+            };
+          })
+      : [];
 
     // Multi-hop integrationPath entries (branches[].integrationPath) where all 3 branches are visible
     interface IntegrationPathRenderItem {
@@ -445,6 +678,9 @@ export function BranchGraph({
       lane: (typeof layouts)[number];
       otherBranch: string;
       x: number;
+      xStub: number;
+      yStub: number;
+      showPermanentLabel: boolean;
       date: string;
       isLocal: boolean;
       isPr: boolean;
@@ -456,7 +692,7 @@ export function BranchGraph({
       subject: string;
     }
 
-    const stubs: StubItem[] = [];
+    const rawStubs: Omit<StubItem, 'xStub' | 'yStub' | 'showPermanentLabel'>[] = [];
     if (showExternalStubs) {
       if (showCheckoutEdges) {
         data.diagram.checkedOutEdges.forEach((e: CheckedOutEdge, idx: number) => {
@@ -470,7 +706,7 @@ export function BranchGraph({
             e.mergeBase?.short;
           const coColor = e.visual?.suggestedColor ?? checkoutColor;
           if (hasFrom && !hasTo) {
-            stubs.push({
+            rawStubs.push({
               key: `stub-co-out-${e.from}-${e.to}-${idx}`,
               kind: 'checkout_out',
               lane: lMap.get(e.from)!,
@@ -484,7 +720,7 @@ export function BranchGraph({
               subject: `Cut ${formatOriginBranch(e.to)} from ${formatOriginBranch(e.from)}`,
             });
           } else if (!hasFrom && hasTo) {
-            stubs.push({
+            rawStubs.push({
               key: `stub-co-in-${e.from}-${e.to}-${idx}`,
               kind: 'checkout_in',
               lane: lMap.get(e.to)!,
@@ -512,7 +748,7 @@ export function BranchGraph({
         const edgeColor =
           e.visual?.suggestedColor ?? (isLocal ? localMergeColor : prMergeColor);
         if (hasFrom && !hasTo) {
-          stubs.push({
+          rawStubs.push({
             key: `stub-mg-out-${e.hash}-${e.from}-${e.to}-${idx}`,
             kind: 'merge_out',
             lane: lMap.get(e.from)!,
@@ -529,7 +765,7 @@ export function BranchGraph({
             subject: e.subject,
           });
         } else if (!hasFrom && hasTo) {
-          stubs.push({
+          rawStubs.push({
             key: `stub-mg-in-${e.hash}-${e.from}-${e.to}-${idx}`,
             kind: 'merge_in',
             lane: lMap.get(e.to)!,
@@ -549,10 +785,41 @@ export function BranchGraph({
       });
     }
 
-    const ticks = monthAnchorList.map((m) => ({
-      ...m,
-      x: timeToX(m.iso),
-    }));
+    // Stagger nearby stub curves & suppress colliding permanent stub text labels (tooltip always works)
+    const stubTrack = new Map<string, { lastX: number; lastLabeledX: number; toggle: number }>();
+    const stubs: StubItem[] = rawStubs
+      .slice()
+      .sort((a, b) => a.lane.row - b.lane.row || a.x - b.x)
+      .map((s) => {
+        const isIncoming = s.kind === 'checkout_in' || s.kind === 'merge_in';
+        const trackKey = `${s.lane.name}:${isIncoming ? 'in' : 'out'}`;
+        const prev = stubTrack.get(trackKey) ?? {
+          lastX: -Infinity,
+          lastLabeledX: -Infinity,
+          toggle: 0,
+        };
+        const closeToPrev = s.x - prev.lastX < 24;
+        const nextToggle = closeToPrev ? (prev.toggle + 1) % 2 : 0;
+        const offsetY = nextToggle === 0 ? 24 : 36;
+        const yStub = isIncoming ? s.lane.y - offsetY : s.lane.y + offsetY;
+        const xStub = Math.max(
+          20,
+          Math.min(timelineWidth - 24, s.x - (isIncoming ? 14 : -14))
+        );
+        const canLabel =
+          (s.isPr || s.isLocal) && xStub - prev.lastLabeledX >= 56;
+        stubTrack.set(trackKey, {
+          lastX: s.x,
+          lastLabeledX: canLabel ? xStub : prev.lastLabeledX,
+          toggle: nextToggle,
+        });
+        return {
+          ...s,
+          xStub,
+          yStub,
+          showPermanentLabel: canLabel,
+        };
+      });
 
     return {
       laneLayouts: layouts,
@@ -632,13 +899,12 @@ export function BranchGraph({
               type="button"
               onClick={() => {
                 onChangeBranchFilter('ALL');
-                setSelectedChips(
-                  CORE_TRUNKS.filter((n) => branchMap.has(n))
-                );
+                setSelectedChips(coreTrunks);
               }}
               className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+              title="Core release and integration trunks"
             >
-              Trunks (5)
+              Trunks ({coreTrunks.length})
             </button>
             <button
               type="button"
@@ -1162,7 +1428,14 @@ export function BranchGraph({
                 {laneLayouts.map((lane) => {
                   const isFocused = activeFocus === lane.name;
                   const dimmed = activeFocus !== null && !isFocused;
-                  const isTrunk = CORE_TRUNKS.includes(lane.name);
+                  const isTrunk = coreTrunks.includes(lane.name);
+                  const isSamePoint = Math.abs(lane.xTip - lane.xCheckout) < 9;
+                  const tipLabelText = lane.branch
+                    ? `${lane.branch.tip.short} · ${formatIsoDateOnly(lane.branch.tip.date)}`
+                    : '';
+                  const approxTipWidth = tipLabelText.length * 6.2;
+                  const hasTrailingSpan = lane.xEnd - lane.xTip > 22;
+                  const tipRightFits = lane.xTip + 12 + approxTipWidth <= timelineWidth - 12;
 
                   return (
                     <g
@@ -1227,10 +1500,10 @@ export function BranchGraph({
                       <circle
                         cx={lane.xCheckout}
                         cy={lane.y}
-                        r={5.5}
+                        r={isSamePoint ? 7.5 : 5.5}
                         fill="#FFFFFF"
                         stroke={lane.color}
-                        strokeWidth={3}
+                        strokeWidth={isSamePoint ? 2.5 : 3}
                         onMouseEnter={(ev) =>
                           setHoveredTooltip({
                             kind: 'checkout',
@@ -1258,14 +1531,14 @@ export function BranchGraph({
                         onMouseLeave={() => setHoveredTooltip(null)}
                       />
 
-                      {/* End / Branch Tip Solid Dot */}
+                      {/* End / Branch Tip Solid Dot (nested cleanly if same timestamp as checkout) */}
                       <circle
                         cx={lane.xTip}
                         cy={lane.y}
-                        r={6}
+                        r={isSamePoint ? 3.8 : 6}
                         fill={lane.color}
-                        stroke="#FFFFFF"
-                        strokeWidth={2}
+                        stroke={isSamePoint ? 'none' : '#FFFFFF'}
+                        strokeWidth={isSamePoint ? 0 : 2}
                         onMouseEnter={(ev) =>
                           setHoveredTooltip({
                             kind: 'tip',
@@ -1280,204 +1553,217 @@ export function BranchGraph({
                         onMouseLeave={() => setHoveredTooltip(null)}
                       />
 
-                      {/* Tip Label */}
-                      <text
-                        x={lane.xTip + 10}
-                        y={lane.y + 4}
-                        fontSize={10}
-                        fontWeight={600}
-                        fill="#475569"
-                        fontFamily="JetBrains Mono, monospace"
-                        style={{
-                          paintOrder: 'stroke',
-                          stroke: '#FFFFFF',
-                          strokeWidth: 4,
-                          strokeLinejoin: 'round',
-                        }}
-                      >
-                        {lane.branch
-                          ? `${lane.branch.tip.short} · ${formatIsoDateOnly(lane.branch.tip.date)}`
-                          : ''}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* CHECKOUT ("CUT / DISCONNECTED") ARCS BETWEEN SELECTED BRANCHES */}
-                {betweenCheckoutEdges.map(({ edge, key, x, color, fromLane, toLane }) => {
-                  const isConnected =
-                    activeFocus === edge.from || activeFocus === edge.to;
-                  const opacity = activeFocus ? (isConnected ? 0.96 : 0.18) : 0.85;
-
-                  const y1 = fromLane.y;
-                  const y2 = toLane.y;
-                  const x1 = Math.max(fromLane.xStart, Math.min(fromLane.xEnd, x - 26));
-                  const x2 = toLane.xCheckout;
-                  const midX = (x1 + x2) / 2;
-                  const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
-                  const labelX = midX;
-                  const labelY = (y1 + y2) / 2;
-
-                  const showThisLabel = isConnected || showLabels;
-
-                  return (
-                    <g
-                      key={key}
-                      style={{ opacity }}
-                      className="cursor-pointer transition-opacity"
-                      onClick={() => onSelectBranch(edge.to)}
-                      onMouseEnter={(ev) => {
-                        const toBranch = branchMap.get(edge.to);
-                        setHoveredTooltip({
-                          kind: 'checkout',
-                          from: edge.from,
-                          to: edge.to,
-                          date: edge.checkedOutApproxDate,
-                          short:
-                            toBranch?.checkedOut?.firstUniqueCommit?.short ??
-                            toBranch?.likelyParent?.mergeBase?.short ??
-                            edge.mergeBase?.short,
-                          subject:
-                            toBranch?.checkedOut?.firstUniqueCommit?.subject ??
-                            toBranch?.likelyParent?.mergeBase?.subject ??
-                            edge.mergeBase?.subject ??
-                            edge.method ??
-                            edge.relation ??
-                            `Checked out ${formatOriginBranch(edge.to)}`,
-                          note: toBranch?.checkedOut?.note,
-                          clientX: ev.clientX,
-                          clientY: ev.clientY,
-                        });
-                      }}
-                      onMouseLeave={() => setHoveredTooltip(null)}
-                    >
-                      <path d={pathD} fill="none" stroke="transparent" strokeWidth={12} />
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={isConnected ? 2.4 : 1.75}
-                        markerEnd="url(#hl-arrow-checkout)"
-                      />
-                      {showThisLabel && (
-                        <g transform={`translate(${labelX}, ${labelY})`}>
-                          <rect
-                            x={-44}
-                            y={-9}
-                            width={88}
-                            height={17}
-                            rx={4}
-                            fill="#EFF6FF"
-                            stroke="#93C5FD"
-                            strokeWidth={1}
-                          />
-                          <text
-                            x={0}
-                            y={3}
-                            textAnchor="middle"
-                            fontSize={9.5}
-                            fontWeight={600}
-                            fill="#1D4ED8"
-                            fontFamily="JetBrains Mono, monospace"
-                          >
-                            Cut {formatIsoDateOnly(edge.checkedOutApproxDate).slice(5)}
-                          </text>
-                        </g>
+                      {/* Tip Label (clamped inside canvas and dropped below line if branch continues) */}
+                      {tipLabelText && (
+                        <text
+                          x={
+                            hasTrailingSpan
+                              ? lane.xTip + 8
+                              : tipRightFits
+                              ? Math.max(lane.xTip + 11, lane.xEnd + 6)
+                              : Math.max(approxTipWidth + 8, lane.xTip - 11)
+                          }
+                          y={hasTrailingSpan ? lane.y + 17 : lane.y + 4}
+                          textAnchor={!hasTrailingSpan && !tipRightFits ? 'end' : 'start'}
+                          fontSize={10}
+                          fontWeight={600}
+                          fill="#475569"
+                          fontFamily="JetBrains Mono, monospace"
+                          style={{
+                            paintOrder: 'stroke',
+                            stroke: '#FFFFFF',
+                            strokeWidth: 4,
+                            strokeLinejoin: 'round',
+                          }}
+                        >
+                          {tipLabelText}
+                        </text>
                       )}
                     </g>
                   );
                 })}
 
-                {/* MERGE ARCS (GREEN SOLID PR MERGES & MAGENTA DASHED LOCAL BRANCH MERGES) */}
-                {betweenMergeEdges.map(({ edge, key, x, isLocal, isPr, color, fromLane, toLane }) => {
-                  const isConnected =
-                    activeFocus === edge.from || activeFocus === edge.to;
-                  const opacity = activeFocus ? (isConnected ? 0.98 : 0.16) : 0.9;
+                {/* CHECKOUT ("CUT / DISCONNECTED") ARCS BETWEEN SELECTED BRANCHES */}
+                {betweenCheckoutEdges.map(
+                  ({ edge, key, color, pathD, labelX, labelY }) => {
+                    const isConnected =
+                      activeFocus === edge.from || activeFocus === edge.to;
+                    const opacity = activeFocus ? (isConnected ? 0.96 : 0.18) : 0.85;
+                    const showThisLabel = isConnected || showLabels;
 
-                  const y1 = fromLane.y;
-                  const y2 = toLane.y;
-                  const isSelf = edge.from === edge.to;
-
-                  let pathD: string;
-                  let labelX: number;
-                  let labelY: number;
-
-                  if (isSelf) {
-                    pathD = `M ${x - 16} ${y1} C ${x - 16} ${y1 - 28}, ${x + 16} ${
-                      y1 - 28
-                    }, ${x} ${y1}`;
-                    labelX = x;
-                    labelY = y1 - 26;
-                  } else {
-                    const dy = Math.abs(y2 - y1);
-                    const bow = Math.min(64, Math.max(22, dy * 0.16));
-                    pathD = `M ${x} ${y1} C ${x + bow} ${y1}, ${x + bow} ${y2}, ${x} ${y2}`;
-                    labelX = x + bow * 0.72;
-                    labelY = (y1 + y2) / 2;
+                    return (
+                      <g
+                        key={key}
+                        style={{ opacity }}
+                        className="cursor-pointer transition-opacity"
+                        onClick={() => onSelectBranch(edge.to)}
+                        onMouseEnter={(ev) => {
+                          const toBranch = branchMap.get(edge.to);
+                          setHoveredTooltip({
+                            kind: 'checkout',
+                            from: edge.from,
+                            to: edge.to,
+                            date: edge.checkedOutApproxDate,
+                            short:
+                              toBranch?.checkedOut?.firstUniqueCommit?.short ??
+                              toBranch?.likelyParent?.mergeBase?.short ??
+                              edge.mergeBase?.short,
+                            subject:
+                              toBranch?.checkedOut?.firstUniqueCommit?.subject ??
+                              toBranch?.likelyParent?.mergeBase?.subject ??
+                              edge.mergeBase?.subject ??
+                              edge.method ??
+                              edge.relation ??
+                              `Checked out ${formatOriginBranch(edge.to)}`,
+                            note: toBranch?.checkedOut?.note,
+                            clientX: ev.clientX,
+                            clientY: ev.clientY,
+                          });
+                        }}
+                        onMouseLeave={() => setHoveredTooltip(null)}
+                      >
+                        <path d={pathD} fill="none" stroke="transparent" strokeWidth={12} />
+                        <path
+                          d={pathD}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={isConnected ? 2.4 : 1.75}
+                          markerEnd="url(#hl-arrow-checkout)"
+                        />
+                        {showThisLabel && (
+                          <g transform={`translate(${labelX}, ${labelY})`}>
+                            <rect
+                              x={-44}
+                              y={-9}
+                              width={88}
+                              height={17}
+                              rx={4}
+                              fill="#EFF6FF"
+                              stroke="#93C5FD"
+                              strokeWidth={1}
+                            />
+                            <text
+                              x={0}
+                              y={3}
+                              textAnchor="middle"
+                              fontSize={9.5}
+                              fontWeight={600}
+                              fill="#1D4ED8"
+                              fontFamily="JetBrains Mono, monospace"
+                            >
+                              Cut {formatIsoDateOnly(edge.checkedOutApproxDate).slice(5)}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
                   }
+                )}
 
-                  const labelText = isPr
-                    ? `PR #${edge.primaryPr}`
-                    : `Local ${edge.hash}`;
-                  const badgeW = Math.max(66, labelText.length * 6.6 + 16);
+                {/* MERGE ARCS (GREEN SOLID PR MERGES & MAGENTA DASHED LOCAL BRANCH MERGES) */}
+                {betweenMergeEdges.map(
+                  ({
+                    edge,
+                    key,
+                    x,
+                    isLocal,
+                    isPr,
+                    color,
+                    toLane,
+                    pathD,
+                    labelText,
+                    badgeW,
+                    labelX,
+                    labelY,
+                  }) => {
+                    const isConnected =
+                      activeFocus === edge.from || activeFocus === edge.to;
+                    const opacity = activeFocus ? (isConnected ? 0.98 : 0.16) : 0.9;
+                    const y2 = toLane.y;
 
-                  const showThisLabel =
-                    isConnected || (showLabels && (isPr || isLocal || laneLayouts.length <= 16));
+                    const showThisLabel =
+                      isConnected ||
+                      (showLabels && (isPr || isLocal || laneLayouts.length <= 16));
 
-                  return (
-                    <g
-                      key={key}
-                      style={{ opacity }}
-                      className="cursor-pointer transition-opacity"
-                      onClick={() => onSelectBranch(edge.from)}
-                      onMouseEnter={(ev) =>
-                        setHoveredTooltip({
-                          kind: isPr ? 'pr_merge' : 'local_merge',
-                          from: edge.from,
-                          to: edge.to,
-                          date: edge.date,
-                          short: edge.hash,
-                          prNumber: edge.primaryPr,
-                          prUrl: edge.prUrl,
-                          mergeType: edge.mergeType ?? edge.kind,
-                          subject: edge.subject,
-                          note: isLocal
-                            ? 'Local/direct merge between origin branches (no PR)'
-                            : undefined,
-                          clientX: ev.clientX,
-                          clientY: ev.clientY,
-                        })
-                      }
-                      onMouseLeave={() => setHoveredTooltip(null)}
-                    >
-                      <path d={pathD} fill="none" stroke="transparent" strokeWidth={12} />
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={isPr ? (isConnected ? 3 : 2.2) : isConnected ? 2.6 : 1.9}
-                        strokeDasharray={isLocal ? '5 4' : undefined}
-                        markerEnd={isPr ? 'url(#hl-arrow-pr)' : 'url(#hl-arrow-local-merge)'}
-                      />
+                    return (
+                      <g
+                        key={key}
+                        style={{ opacity }}
+                        className="cursor-pointer transition-opacity"
+                        onClick={() => onSelectBranch(edge.from)}
+                        onMouseEnter={(ev) =>
+                          setHoveredTooltip({
+                            kind: isPr ? 'pr_merge' : 'local_merge',
+                            from: edge.from,
+                            to: edge.to,
+                            date: edge.date,
+                            short: edge.hash,
+                            prNumber: edge.primaryPr,
+                            prUrl: edge.prUrl,
+                            mergeType: edge.mergeType ?? edge.kind,
+                            subject: edge.subject,
+                            note: isLocal
+                              ? 'Local/direct merge between origin branches (no PR)'
+                              : undefined,
+                            clientX: ev.clientX,
+                            clientY: ev.clientY,
+                          })
+                        }
+                        onMouseLeave={() => setHoveredTooltip(null)}
+                      >
+                        <path d={pathD} fill="none" stroke="transparent" strokeWidth={12} />
+                        <path
+                          d={pathD}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={isPr ? (isConnected ? 3 : 2.2) : isConnected ? 2.6 : 1.9}
+                          strokeDasharray={isLocal ? '5 4' : undefined}
+                          markerEnd={isPr ? 'url(#hl-arrow-pr)' : 'url(#hl-arrow-local-merge)'}
+                        />
 
-                      {/* Merge connection dot on target horizontal line */}
-                      <circle
-                        cx={x}
-                        cy={y2}
-                        r={isPr ? 5 : 4.5}
-                        fill={color}
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
+                        {/* Merge connection dot on target horizontal line */}
+                        <circle
+                          cx={x}
+                          cy={y2}
+                          r={isPr ? 5 : 4.5}
+                          fill={color}
+                          stroke="#FFFFFF"
+                          strokeWidth={1.5}
+                        />
 
-                      {showThisLabel &&
-                        (isPr && edge.prUrl ? (
-                          <a
-                            href={edge.prUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(ev) => ev.stopPropagation()}
-                          >
+                        {showThisLabel &&
+                          (isPr && edge.prUrl ? (
+                            <a
+                              href={edge.prUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(ev) => ev.stopPropagation()}
+                            >
+                              <g transform={`translate(${labelX}, ${labelY})`}>
+                                <rect
+                                  x={-badgeW / 2}
+                                  y={-9}
+                                  width={badgeW}
+                                  height={17}
+                                  rx={4}
+                                  fill="#ECFDF5"
+                                  stroke="#6EE7B7"
+                                  strokeWidth={1}
+                                />
+                                <text
+                                  x={0}
+                                  y={3}
+                                  textAnchor="middle"
+                                  fontSize={9.5}
+                                  fontWeight={700}
+                                  fill="#047857"
+                                  fontFamily="JetBrains Mono, monospace"
+                                >
+                                  {labelText}
+                                </text>
+                              </g>
+                            </a>
+                          ) : (
                             <g transform={`translate(${labelX}, ${labelY})`}>
                               <rect
                                 x={-badgeW / 2}
@@ -1485,8 +1771,8 @@ export function BranchGraph({
                                 width={badgeW}
                                 height={17}
                                 rx={4}
-                                fill="#ECFDF5"
-                                stroke="#6EE7B7"
+                                fill="#FDF2F8"
+                                stroke="#F9A8D4"
                                 strokeWidth={1}
                               />
                               <text
@@ -1495,50 +1781,26 @@ export function BranchGraph({
                                 textAnchor="middle"
                                 fontSize={9.5}
                                 fontWeight={700}
-                                fill="#047857"
+                                fill="#BE185D"
                                 fontFamily="JetBrains Mono, monospace"
                               >
                                 {labelText}
                               </text>
                             </g>
-                          </a>
-                        ) : (
-                          <g transform={`translate(${labelX}, ${labelY})`}>
-                            <rect
-                              x={-badgeW / 2}
-                              y={-9}
-                              width={badgeW}
-                              height={17}
-                              rx={4}
-                              fill="#FDF2F8"
-                              stroke="#F9A8D4"
-                              strokeWidth={1}
-                            />
-                            <text
-                              x={0}
-                              y={3}
-                              textAnchor="middle"
-                              fontSize={9.5}
-                              fontWeight={700}
-                              fill="#BE185D"
-                              fontFamily="JetBrains Mono, monospace"
-                            >
-                              {labelText}
-                            </text>
-                          </g>
-                        ))}
-                    </g>
-                  );
-                })}
+                          ))}
+                      </g>
+                    );
+                  }
+                )}
 
                 {/* MULTI-HOP INTEGRATION PATHS (AMBER DOTTED LOCAL → PR CHAINS) */}
                 {showIntegrationPaths &&
-                  betweenIntegrationPaths.map((ip) => {
+                  betweenIntegrationPaths.map((ip, ipIdx) => {
                     const isConnected =
                       activeFocus === ip.sourceBranch ||
                       activeFocus === ip.entry.viaBranch ||
                       activeFocus === ip.entry.thenIntoBranch;
-                    const opacity = activeFocus ? (isConnected ? 0.96 : 0.16) : 0.78;
+                    const opacity = activeFocus ? (isConnected ? 0.96 : 0.14) : 0.78;
                     const xVia = Math.max(
                       ip.sourceLane.xStart,
                       Math.min(ip.viaLane.xEnd, ip.xVia)
@@ -1550,8 +1812,9 @@ export function BranchGraph({
                     const ySrc = ip.sourceLane.y;
                     const yVia = ip.viaLane.y;
                     const yThen = ip.thenLane.y;
-                    const mid1X = xVia + 18;
-                    const mid2X = Math.max(xVia, xThen) + 28;
+                    const stagger = (ipIdx % 4) * 6;
+                    const mid1X = xVia + 16 + stagger;
+                    const mid2X = Math.max(xVia, xThen) + 26 + stagger;
                     const pathD = `M ${xVia} ${ySrc} Q ${mid1X} ${(ySrc + yVia) / 2}, ${xVia} ${yVia} L ${xThen} ${yVia} Q ${mid2X} ${(yVia + yThen) / 2}, ${xThen} ${yThen}`;
 
                     return (
@@ -1610,8 +1873,8 @@ export function BranchGraph({
 
                   const isIncoming =
                     stub.kind === 'checkout_in' || stub.kind === 'merge_in';
-                  const yStub = isIncoming ? y - 24 : y + 24;
-                  const xStub = stub.x - (isIncoming ? 14 : -14);
+                  const yStub = stub.yStub;
+                  const xStub = stub.xStub;
 
                   const pathD = isIncoming
                     ? `M ${xStub} ${yStub} Q ${stub.x - 4} ${yStub}, ${stub.x} ${y}`
@@ -1622,6 +1885,10 @@ export function BranchGraph({
                     : isCheckout
                     ? 'Cut'
                     : `Local ${stub.hash ?? ''}`.trim();
+
+                  const shouldDrawStubText =
+                    (isFocused && stub.showPermanentLabel) ||
+                    (showLabels && stub.showPermanentLabel);
 
                   return (
                     <g
@@ -1661,6 +1928,12 @@ export function BranchGraph({
                       <path
                         d={pathD}
                         fill="none"
+                        stroke="transparent"
+                        strokeWidth={8}
+                      />
+                      <path
+                        d={pathD}
+                        fill="none"
                         stroke={color}
                         strokeWidth={1.6}
                         strokeDasharray={stub.isLocal ? '4 3' : undefined}
@@ -1673,7 +1946,7 @@ export function BranchGraph({
                         stroke="#FFFFFF"
                         strokeWidth={1.2}
                       />
-                      {(isFocused || (showLabels && (stub.isPr || stub.isLocal))) && (
+                      {shouldDrawStubText && (
                         <text
                           x={xStub}
                           y={isIncoming ? yStub - 3 : yStub + 9}
