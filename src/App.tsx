@@ -7,6 +7,7 @@ import { TimelineView } from './components/TimelineView';
 import { PrIndexView } from './components/PrIndexView';
 import { BranchDirectoryView } from './components/BranchDirectoryView';
 import { BranchDetailPanel } from './components/BranchDetailPanel';
+import { formatIsoShort } from './utils/formatters';
 
 type ActiveTab = 'graph' | 'timeline' | 'prs' | 'branches';
 
@@ -94,8 +95,11 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <span>
               Generated{' '}
-              <span className="font-mono text-slate-800 tabular-nums">
-                {graphData.meta.generatedAt}
+              <span
+                className="font-mono text-slate-800 tabular-nums"
+                title={graphData.meta.generatedAt}
+              >
+                {formatIsoShort(graphData.meta.generatedAt)}
               </span>
             </span>
             <span aria-hidden="true">·</span>

@@ -5,19 +5,35 @@ export function formatOriginBranch(name: string | null | undefined): string {
 
 export function formatIsoShort(iso: string | null | undefined): string {
   if (!iso) return 'Unknown';
-  // Preserve original timezone offset from ISO string, e.g. 2026-11-30T15:50:33+08:00
-  const match = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/);
+  // Preserve original timezone offset from ISO string while formatting dd/mm/yyyy and 12-hr AM/PM time
+  const match = iso.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/
+  );
   if (match) {
-    const [, date, time, tz] = match;
-    return tz ? `${date} ${time} ${tz}` : `${date} ${time}`;
+    const [, year, month, day, hourStr, minute, tz] = match;
+    const hour24 = Number(hourStr);
+    const period = hour24 >= 12 ? 'PM' : 'AM';
+    const hour12 = String(hour24 % 12 === 0 ? 12 : hour24 % 12).padStart(2, '0');
+    const dateStr = `${day}/${month}/${year}`;
+    const timeStr = `${hour12}:${minute} ${period}`;
+    if (!tz) return `${dateStr} ${timeStr}`;
+    const tzLabel = tz === 'Z' ? 'UTC' : tz;
+    return `${dateStr} ${timeStr} ${tzLabel}`;
+  }
+  const dateOnlyMatch = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (dateOnlyMatch) {
+    const [, year, month, day] = dateOnlyMatch;
+    return `${day}/${month}/${year}`;
   }
   return iso;
 }
 
 export function formatIsoDateOnly(iso: string | null | undefined): string {
   if (!iso) return 'Unknown';
-  const match = iso.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : iso;
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return iso;
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
 }
 
 export function formatMergeType(mergeType: string | null | undefined): string {
@@ -40,6 +56,13 @@ export function formatMergeType(mergeType: string | null | undefined): string {
 
 export function getMonthDayLabel(iso: string | null | undefined): string {
   if (!iso) return 'Unknown';
-  const match = iso.match(/^\d{4}-(\d{2}-\d{2})/);
-  return match ? match[1] : iso;
+  const match = iso.match(/^\d{4}-(\d{2})-(\d{2})/);
+  return match ? `${match[2]}/${match[1]}` : iso;
+}
+
+export function formatEmbeddedIsoDates(text: string): string {
+  return text.replace(
+    /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?/g,
+    (match) => formatIsoShort(match)
+  );
 }

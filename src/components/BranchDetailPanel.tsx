@@ -20,7 +20,12 @@ import type {
   MergeEventRecord,
   OriginBranchGraphData,
 } from '../types/branchGraph';
-import { formatIsoShort, formatMergeType, formatOriginBranch } from '../utils/formatters';
+import {
+  formatEmbeddedIsoDates,
+  formatIsoShort,
+  formatMergeType,
+  formatOriginBranch,
+} from '../utils/formatters';
 
 interface BranchDetailPanelProps {
   data: OriginBranchGraphData;
@@ -310,7 +315,7 @@ export function BranchDetailPanel({
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums" title={branch.tip.date}>
-                {branch.tip.date}
+                {formatIsoShort(branch.tip.date)}
               </span>
             </div>
             <p className="text-sm font-medium leading-snug text-slate-900">
@@ -351,8 +356,11 @@ export function BranchDetailPanel({
                 </dd>
 
                 <dt className="text-slate-500">Approx date</dt>
-                <dd className="min-w-0 break-all font-mono text-slate-900 tabular-nums">
-                  {branch.checkedOut.approxDate}
+                <dd
+                  className="min-w-0 break-all font-mono text-slate-900 tabular-nums"
+                  title={branch.checkedOut.approxDate}
+                >
+                  {formatIsoShort(branch.checkedOut.approxDate)}
                 </dd>
 
                 <dt className="text-slate-500">Method</dt>
@@ -408,7 +416,7 @@ export function BranchDetailPanel({
               {/* Method Note */}
               <div className="flex items-start gap-2 rounded-md bg-slate-100/80 px-3 py-2 text-xs leading-relaxed text-slate-600">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                <span>{branch.checkedOut.note}</span>
+                <span>{formatEmbeddedIsoDates(branch.checkedOut.note)}</span>
               </div>
             </div>
           )}
@@ -452,7 +460,7 @@ export function BranchDetailPanel({
                         <span>→ {formatOriginBranch(m.intoBranch)}</span>
                       </button>
                       <span className="font-mono text-slate-500 tabular-nums" title={m.mergedAt}>
-                        {m.mergedAt}
+                        {formatIsoShort(m.mergedAt)}
                       </span>
                     </div>
 
@@ -745,8 +753,11 @@ export function BranchDetailPanel({
                     >
                       {formatOriginBranch(imp.intoBranch)}
                     </button>
-                    <span className="font-mono text-slate-500">
-                      Merged at: {imp.mergedAt ?? 'Unknown'}
+                    <span
+                      className="font-mono text-slate-500"
+                      title={imp.mergedAt ?? undefined}
+                    >
+                      Merged at: {imp.mergedAt ? formatIsoShort(imp.mergedAt) : 'Unknown'}
                     </span>
                   </div>
                   <p className="text-slate-600">{imp.details}</p>

@@ -6,7 +6,12 @@ import type {
   OriginBranchGraphData,
   TimelineEventRecord,
 } from '../types/branchGraph';
-import { formatIsoShort, formatMergeType, formatOriginBranch } from '../utils/formatters';
+import {
+  formatEmbeddedIsoDates,
+  formatIsoShort,
+  formatMergeType,
+  formatOriginBranch,
+} from '../utils/formatters';
 
 interface TimelineViewProps {
   data: OriginBranchGraphData;
@@ -251,7 +256,10 @@ export function TimelineView({
                           {formatOriginBranch(ev.fromBranch)}
                         </button>
                         <span className="text-xs text-slate-500">
-                          on <span className="font-mono">{ev.date}</span>
+                          on{' '}
+                          <span className="font-mono" title={ev.date}>
+                            {formatIsoShort(ev.date)}
+                          </span>
                         </span>
                       </div>
 
@@ -281,7 +289,7 @@ export function TimelineView({
                       {details.note && (
                         <div className="flex items-start gap-1.5 text-xs text-slate-500">
                           <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
-                          <span>{details.note}</span>
+                          <span>{formatEmbeddedIsoDates(details.note)}</span>
                         </div>
                       )}
                     </div>
@@ -342,7 +350,10 @@ export function TimelineView({
                         {formatOriginBranch(ev.intoBranch)}
                       </button>
                       <span className="text-xs text-slate-500">
-                        on <span className="font-mono">{ev.date}</span>
+                        on{' '}
+                        <span className="font-mono" title={ev.date}>
+                          {formatIsoShort(ev.date)}
+                        </span>
                       </span>
                       {prInfo && (
                         <a

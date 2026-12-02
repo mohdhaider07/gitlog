@@ -22,6 +22,7 @@ import type {
 } from '../types/branchGraph';
 import { buildBranchColorMap } from '../utils/branchColors';
 import {
+  formatEmbeddedIsoDates,
   formatIsoDateOnly,
   formatIsoShort,
   formatMergeType,
@@ -361,13 +362,19 @@ export function BranchGraph({
       return tsToX(ts);
     };
 
-    // Build dynamic month ticks across [minTs, maxTs] (in +08:00 repo calendar months)
+    // Build dynamic month ticks across [minTs, maxTs] in dd/mm/yyyy (+08:00 repo calendar)
+    const toDdMmYyyy = (d: Date) => {
+      const dd = String(d.getUTCDate()).padStart(2, '0');
+      const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const yyyy = d.getUTCFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    };
+
     const rawTicks: { label: string; x: number }[] = [];
     const offsetMs = 8 * 60 * 60 * 1000;
     const minLocal = new Date(minTs + offsetMs);
     const maxLocal = new Date(maxTs + offsetMs);
-    const minLabel = minLocal.toISOString().slice(0, 7);
-    rawTicks.push({ label: minLabel, x: tsToX(minTs) });
+    rawTicks.push({ label: toDdMmYyyy(minLocal), x: tsToX(minTs) });
 
     let curY = minLocal.getUTCFullYear();
     let curM = minLocal.getUTCMonth() + 1;
@@ -382,7 +389,7 @@ export function BranchGraph({
       const boundaryIso = `${curY}-${mStr}-01T00:00:00+08:00`;
       const boundaryTs = new Date(boundaryIso).getTime();
       if (boundaryTs > minTs && boundaryTs <= maxTs) {
-        rawTicks.push({ label: `${curY}-${mStr}`, x: tsToX(boundaryTs) });
+        rawTicks.push({ label: `01/${mStr}/${curY}`, x: tsToX(boundaryTs) });
       }
       curM += 1;
       if (curM > 11) {
@@ -390,8 +397,7 @@ export function BranchGraph({
         curM = 0;
       }
     }
-    const maxDayLabel = maxLocal.toISOString().slice(0, 10);
-    rawTicks.push({ label: maxDayLabel, x: tsToX(maxTs) });
+    rawTicks.push({ label: toDdMmYyyy(maxLocal), x: tsToX(maxTs) });
 
     const ticks: { label: string; x: number }[] = [];
     rawTicks.forEach((tick, i) => {
@@ -401,12 +407,12 @@ export function BranchGraph({
         return;
       }
       const prev = ticks[ticks.length - 1];
-      if (tick.x - prev.x >= 60) {
+      if (tick.x - prev.x >= 84) {
         ticks.push(tick);
       } else if (isLast && ticks.length > 1) {
         // Keep the final repo-end date if it replaces a very close month start
         const prevPrev = ticks[ticks.length - 2];
-        if (tick.x - prevPrev.x >= 60) {
+        if (tick.x - prevPrev.x >= 84) {
           ticks[ticks.length - 1] = tick;
         }
       }
@@ -595,7 +601,7 @@ export function BranchGraph({
             const x2 = toLane.xCheckout;
             const midX = (x1 + x2) / 2;
             const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
-            const badgeW = 88;
+            const badgeW = 108;
             const baseY = (y1 + y2) / 2;
             const minYBound = Math.min(y1, y2) + 14;
             const maxYBound = Math.max(y1, y2) - 14;
@@ -1633,9 +1639,9 @@ export function BranchGraph({
                         {showThisLabel && (
                           <g transform={`translate(${labelX}, ${labelY})`}>
                             <rect
-                              x={-44}
+                              x={-54}
                               y={-9}
-                              width={88}
+                              width={108}
                               height={17}
                               rx={4}
                               fill="#EFF6FF"
@@ -1651,7 +1657,7 @@ export function BranchGraph({
                               fill="#1D4ED8"
                               fontFamily="JetBrains Mono, monospace"
                             >
-                              Cut {formatIsoDateOnly(edge.checkedOutApproxDate).slice(5)}
+                              Cut {formatIsoDateOnly(edge.checkedOutApproxDate)}
                             </text>
                           </g>
                         )}
@@ -2049,7 +2055,9 @@ export function BranchGraph({
 
           <p className="mt-1.5 leading-snug text-slate-800">{hoveredTooltip.subject}</p>
           {hoveredTooltip.note && (
-            <p className="mt-1 text-[11px] text-slate-500">{hoveredTooltip.note}</p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {formatEmbeddedIsoDates(hoveredTooltip.note)}
+            </p>
           )}
         </div>
       )}
