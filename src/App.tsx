@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Info } from 'lucide-react';
+import { ExternalLink, Info, PanelRightOpen } from 'lucide-react';
 import rawGraphData from './data/origin-branch-graph.json';
 import type { OriginBranchGraphData } from './types/branchGraph';
 import { BranchGraph } from './components/BranchGraph';
@@ -16,14 +16,17 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('graph');
   const [selectedBranchName, setSelectedBranchName] = useState<string | null>('feature/ewh-174');
   const [graphBranchFilter, setGraphBranchFilter] = useState<string>('ALL');
+  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
 
   const handleSelectBranch = (branchName: string) => {
     setSelectedBranchName(branchName);
+    setIsInspectorOpen(true);
   };
 
   const handleFilterGraphToBranch = (branchName: string) => {
     setSelectedBranchName(branchName);
     setGraphBranchFilter(branchName);
+    setIsInspectorOpen(true);
     setActiveTab('graph');
   };
 
@@ -165,16 +168,45 @@ export default function App() {
           )}
         </div>
 
-        {/* Synchronized Branch Detail Inspector */}
-        <div className="h-[42vh] shrink-0 overflow-hidden lg:h-auto lg:w-[420px] xl:w-[450px]">
-          <BranchDetailPanel
-            data={graphData}
-            selectedBranchName={selectedBranchName}
-            onSelectBranch={handleSelectBranch}
-            onFilterGraphToBranch={handleFilterGraphToBranch}
-            onClose={() => setSelectedBranchName(null)}
-          />
-        </div>
+        {/* Synchronized Collapsible Branch Detail Inspector */}
+        {isInspectorOpen ? (
+          <div className="h-[42vh] shrink-0 overflow-hidden lg:h-auto lg:w-[420px] xl:w-[450px]">
+            <BranchDetailPanel
+              data={graphData}
+              selectedBranchName={selectedBranchName}
+              onSelectBranch={handleSelectBranch}
+              onFilterGraphToBranch={handleFilterGraphToBranch}
+              onClose={() => setSelectedBranchName(null)}
+              onCollapse={() => setIsInspectorOpen(false)}
+            />
+          </div>
+        ) : (
+          <div className="shrink-0 border-t border-slate-200 bg-white lg:w-11 lg:border-t-0 lg:border-l">
+            <button
+              type="button"
+              onClick={() => setIsInspectorOpen(true)}
+              aria-label="Expand branch inspector"
+              title={
+                selectedBranchName
+                  ? `Expand Branch Inspector (origin/${selectedBranchName})`
+                  : 'Expand Branch Inspector'
+              }
+              className="flex w-full items-center justify-between gap-2 px-4 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-blue-600 lg:h-full lg:flex-col lg:justify-start lg:px-0 lg:py-4"
+            >
+              <span className="inline-flex items-center gap-2 lg:flex-col lg:gap-4">
+                <PanelRightOpen className="h-4 w-4 shrink-0 text-slate-500" />
+                <span className="whitespace-nowrap font-medium lg:[writing-mode:vertical-rl] lg:rotate-180">
+                  Branch Inspector
+                </span>
+              </span>
+              {selectedBranchName && (
+                <span className="truncate font-mono text-[11px] text-blue-700 lg:hidden">
+                  origin/{selectedBranchName}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );

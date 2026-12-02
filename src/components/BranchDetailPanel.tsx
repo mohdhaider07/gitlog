@@ -10,6 +10,7 @@ import {
   GitMerge,
   Info,
   Minus,
+  PanelRightClose,
   Route,
   X,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ interface BranchDetailPanelProps {
   onSelectBranch: (branchName: string) => void;
   onFilterGraphToBranch?: (branchName: string) => void;
   onClose: () => void;
+  onCollapse?: () => void;
 }
 
 export function BranchDetailPanel({
@@ -35,17 +37,32 @@ export function BranchDetailPanel({
   onSelectBranch,
   onFilterGraphToBranch,
   onClose,
+  onCollapse,
 }: BranchDetailPanelProps) {
   if (!selectedBranchName) {
     return (
       <aside
         aria-label="Branch Inspector"
-        className="flex h-full flex-col justify-between border-t border-slate-200 bg-white p-6 lg:border-t-0 lg:border-l"
+        className="flex h-full flex-col justify-between overflow-y-auto border-t border-slate-200 bg-white p-6 lg:border-t-0 lg:border-l"
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <GitBranch className="h-4 w-4 text-slate-400" />
-            <span>Branch Inspector</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <GitBranch className="h-4 w-4 text-slate-400" />
+              <span>Branch Inspector</span>
+            </div>
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                title="Collapse sidebar"
+                aria-label="Collapse branch inspector"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                <PanelRightClose className="h-3.5 w-3.5" />
+                <span>Collapse</span>
+              </button>
+            )}
           </div>
           <h2 className="text-lg font-semibold text-slate-900">Select an origin branch</h2>
           <p className="text-sm leading-relaxed text-slate-600">
@@ -120,10 +137,22 @@ export function BranchDetailPanel({
                 <span>Trace</span>
               </button>
             )}
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                title="Collapse sidebar"
+                aria-label="Collapse branch inspector"
+                className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close branch inspector"
+              title="Clear selected branch"
+              aria-label="Clear selected branch"
               className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               <X className="h-4 w-4" />
@@ -244,10 +273,22 @@ export function BranchDetailPanel({
               <span>Trace</span>
             </button>
           )}
+          {onCollapse && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              title="Collapse sidebar"
+              aria-label="Collapse branch inspector"
+              className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close branch inspector"
+            title="Clear selected branch"
+            aria-label="Clear selected branch"
             className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <X className="h-4 w-4" />
