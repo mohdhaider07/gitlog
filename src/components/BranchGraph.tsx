@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   GitBranch,
   GitMerge,
   Maximize2,
@@ -22,6 +23,7 @@ import type {
 } from '../types/branchGraph';
 import { buildBranchColorMap } from '../utils/branchColors';
 import {
+  copyToClipboard,
   formatEmbeddedIsoDates,
   formatIsoDateOnly,
   formatIsoShort,
@@ -150,6 +152,29 @@ export function BranchGraph({
 
   const [hoveredBranch, setHoveredBranch] = useState<string | null>(null);
   const [hoveredTooltip, setHoveredTooltip] = useState<HoveredEventTooltip | null>(null);
+  const [copiedBranch, setCopiedBranch] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyBranch = async (branchName: string) => {
+    const formatted = formatOriginBranch(branchName);
+    const ok = await copyToClipboard(formatted);
+    if (!ok) return;
+    setCopiedBranch(branchName);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedBranch((prev) => (prev === branchName ? null : prev));
+    }, 1500);
+  };
 
   const branchMap = useMemo(() => {
     const map = new Map<string, BranchRecord>();
@@ -1291,14 +1316,40 @@ export function BranchGraph({
                         className="absolute left-0 top-2 bottom-2 w-1.5 rounded-r"
                         style={{ backgroundColor: lane.color }}
                       />
-                      <div className="flex items-start gap-2 pl-1">
-                        <span
-                          className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: lane.color }}
-                        />
-                        <span className="break-all font-mono text-[11px] font-bold leading-snug text-slate-950">
-                          {formatOriginBranch(lane.name)}
-                        </span>
+                      <div className="flex items-start justify-between gap-1.5 pl-1">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <span
+                            className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: lane.color }}
+                          />
+                          <span className="break-all font-mono text-[11px] font-bold leading-snug text-slate-950">
+                            {formatOriginBranch(lane.name)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleCopyBranch(lane.name);
+                          }}
+                          title={
+                            copiedBranch === lane.name
+                              ? `Copied ${formatOriginBranch(lane.name)}`
+                              : `Copy ${formatOriginBranch(lane.name)}`
+                          }
+                          aria-label={`Copy ${formatOriginBranch(lane.name)}`}
+                          className={`mt-0.5 shrink-0 rounded p-1 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                            copiedBranch === lane.name
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'text-slate-400 hover:bg-slate-200/70 hover:text-slate-700'
+                          }`}
+                        >
+                          {copiedBranch === lane.name ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
 
                       <div className="mt-0.5 pl-5 break-all text-[10.5px] leading-snug text-slate-500">

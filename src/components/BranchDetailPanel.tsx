@@ -1,8 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
+  Copy,
   ExternalLink,
   Filter,
   GitBranch,
@@ -21,6 +23,7 @@ import type {
   OriginBranchGraphData,
 } from '../types/branchGraph';
 import {
+  copyToClipboard,
   formatEmbeddedIsoDates,
   formatIsoShort,
   formatMergeType,
@@ -44,6 +47,29 @@ export function BranchDetailPanel({
   onClose,
   onCollapse,
 }: BranchDetailPanelProps) {
+  const [copiedBranch, setCopiedBranch] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyBranch = async (branchName: string) => {
+    const ok = await copyToClipboard(formatOriginBranch(branchName));
+    if (!ok) return;
+    setCopiedBranch(branchName);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedBranch((prev) => (prev === branchName ? null : prev));
+    }, 1500);
+  };
+
   if (!selectedBranchName) {
     return (
       <aside
@@ -126,9 +152,35 @@ export function BranchDetailPanel({
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span>Historical origin ref (not in active {data.branches.length}-branch tip snapshot)</span>
             </div>
-            <h2 className="mt-1 truncate font-mono text-sm font-semibold text-slate-900" title={formatOriginBranch(selectedBranchName)}>
-              {formatOriginBranch(selectedBranchName)}
-            </h2>
+            <div className="mt-1 flex items-center gap-1.5">
+              <h2
+                className="truncate font-mono text-sm font-semibold text-slate-900"
+                title={formatOriginBranch(selectedBranchName)}
+              >
+                {formatOriginBranch(selectedBranchName)}
+              </h2>
+              <button
+                type="button"
+                onClick={() => void handleCopyBranch(selectedBranchName)}
+                title={
+                  copiedBranch === selectedBranchName
+                    ? `Copied ${formatOriginBranch(selectedBranchName)}`
+                    : `Copy ${formatOriginBranch(selectedBranchName)}`
+                }
+                aria-label={`Copy ${formatOriginBranch(selectedBranchName)}`}
+                className={`shrink-0 rounded p-1 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                  copiedBranch === selectedBranchName
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+                }`}
+              >
+                {copiedBranch === selectedBranchName ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {onFilterGraphToBranch && (
@@ -259,12 +311,35 @@ export function BranchDetailPanel({
               </>
             )}
           </div>
-          <h2
-            className="mt-1 break-all font-mono text-sm font-semibold text-slate-950"
-            title={formatOriginBranch(branch.name)}
-          >
-            {formatOriginBranch(branch.name)}
-          </h2>
+          <div className="mt-1 flex items-start gap-1.5">
+            <h2
+              className="break-all font-mono text-sm font-semibold text-slate-950"
+              title={formatOriginBranch(branch.name)}
+            >
+              {formatOriginBranch(branch.name)}
+            </h2>
+            <button
+              type="button"
+              onClick={() => void handleCopyBranch(branch.name)}
+              title={
+                copiedBranch === branch.name
+                  ? `Copied ${formatOriginBranch(branch.name)}`
+                  : `Copy ${formatOriginBranch(branch.name)}`
+              }
+              aria-label={`Copy ${formatOriginBranch(branch.name)}`}
+              className={`mt-0.5 shrink-0 rounded p-1 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                copiedBranch === branch.name
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+              }`}
+            >
+              {copiedBranch === branch.name ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {onFilterGraphToBranch && (
