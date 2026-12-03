@@ -1,18 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
+  ChevronsUpDown,
   Copy,
   GitBranch,
   GitMerge,
   Maximize2,
   Plus,
-  Search,
-  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from '@/components/ui/command';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import type {
   BranchRecord,
   CheckedOutEdge,
@@ -134,12 +146,11 @@ export function BranchGraph({
   const localMergeColor = legend?.local_branch_merge?.suggestedColor ?? '#EC4899';
   const integrationColor = legend?.integration_path?.suggestedColor ?? '#F59E0B';
 
-  // Selected branch chips for the horizontal swimlane graph
+  // Selected branches for the horizontal swimlane graph
   const [selectedChips, setSelectedChips] = useState<string[]>(() =>
     DEFAULT_BRANCHES.filter((n) => data.branches.some((b) => b.name === n))
   );
-  const [chipsExpanded, setChipsExpanded] = useState(true);
-  const [chipSearch, setChipSearch] = useState('');
+  const [branchPickerOpen, setBranchPickerOpen] = useState(false);
 
   // Layer & display controls
   const [showCheckoutEdges, setShowCheckoutEdges] = useState(true);
@@ -259,11 +270,15 @@ export function BranchGraph({
       });
   }, [data.branches, inferenceTrunks]);
 
-  const visibleChips = useMemo(() => {
-    const q = chipSearch.trim().toLowerCase();
-    if (!q) return orderedAllBranches;
-    return orderedAllBranches.filter((name) => name.toLowerCase().includes(q));
-  }, [orderedAllBranches, chipSearch]);
+  const trunkBranchOptions = useMemo(
+    () => orderedAllBranches.filter((name) => inferenceTrunks.includes(name)),
+    [orderedAllBranches, inferenceTrunks]
+  );
+
+  const otherBranchOptions = useMemo(
+    () => orderedAllBranches.filter((name) => !inferenceTrunks.includes(name)),
+    [orderedAllBranches, inferenceTrunks]
+  );
 
   const toggleChip = (name: string) => {
     onChangeBranchFilter('ALL');
@@ -882,138 +897,258 @@ export function BranchGraph({
 
   return (
     <div className="flex h-full flex-col bg-white">
-      {/* 1. BRANCH CHIP FILTER SECTION */}
-      <div className="shrink-0 border-b border-slate-200 bg-slate-50/90 px-5 py-2.5 space-y-2">
+      {/* 1. COMPACT SHADCN BRANCH FILTER BAR */}
+      <div className="shrink-0 border-b border-slate-200 bg-slate-50/90 px-5 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setChipsExpanded((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 hover:text-blue-700"
-            >
-              {chipsExpanded ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-              <span>
-                Branch Filter ({selectedChips.length} / {orderedAllBranches.length} selected)
-              </span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-semibold text-slate-700">Branches</span>
 
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={chipSearch}
-                onChange={(e) => setChipSearch(e.target.value)}
-                placeholder="Filter branch chips..."
-                aria-label="Filter branch chips"
-                className="h-7 w-44 rounded-md border border-slate-200 bg-white pl-7 pr-6 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-blue-600"
-              />
-              {chipSearch && (
-                <button
-                  type="button"
-                  onClick={() => setChipSearch('')}
-                  aria-label="Clear chip search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
+            <Popover open={branchPickerOpen} onOpenChange={setBranchPickerOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    role="combobox"
+                    aria-expanded={branchPickerOpen}
+                    className="h-8 min-w-[260px] max-w-[380px] justify-between gap-2 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-none hover:bg-slate-50"
+                  />
+                }
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  {selectedChips.length > 0 ? (
+                    <span className="flex shrink-0 items-center -space-x-1">
+                      {selectedChips.slice(0, 4).map((name) => (
+                        <span
+                          key={name}
+                          className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                          style={{ backgroundColor: colorMap.get(name) ?? '#334155' }}
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <GitBranch className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  )}
+                  <span className="truncate font-mono text-[11.5px]">
+                    {selectedChips.length === 0
+                      ? `Select origin branches (0 / ${orderedAllBranches.length})`
+                      : selectedChips.length === 1
+                      ? formatOriginBranch(selectedChips[0])
+                      : `${selectedChips.length} / ${orderedAllBranches.length} branches selected`}
+                  </span>
+                </span>
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </PopoverTrigger>
+
+              <PopoverContent className="w-[420px] p-0" align="start" sideOffset={6}>
+                <Command className="rounded-lg">
+                  <CommandInput
+                    placeholder="Search origin/* branches..."
+                    className="font-mono text-xs"
+                  />
+                  <div className="flex items-center justify-between gap-1 border-b border-slate-100 bg-slate-50/80 px-2.5 py-1.5 text-[11px]">
+                    <span className="font-medium text-slate-500 tabular-nums">
+                      {selectedChips.length} of {orderedAllBranches.length} selected
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeBranchFilter('ALL');
+                          setSelectedChips(coreTrunks);
+                        }}
+                        className="rounded px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200/70"
+                      >
+                        Trunks ({coreTrunks.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeBranchFilter('ALL');
+                          setSelectedChips(
+                            DEFAULT_BRANCHES.filter((n) => branchMap.has(n))
+                          );
+                        }}
+                        className="rounded px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200/70"
+                      >
+                        Default
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeBranchFilter('ALL');
+                          setSelectedChips(orderedAllBranches);
+                        }}
+                        className="rounded px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200/70"
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeBranchFilter('ALL');
+                          setSelectedChips([]);
+                        }}
+                        className="rounded px-1.5 py-0.5 font-medium text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <CommandList className="max-h-72">
+                    <CommandEmpty className="py-5 text-center text-xs text-slate-500">
+                      No matching origin branches.
+                    </CommandEmpty>
+
+                    {trunkBranchOptions.length > 0 && (
+                      <CommandGroup heading="Core & Inference Trunks">
+                        {trunkBranchOptions.map((name) => {
+                          const isSelected = selectedSet.has(name);
+                          const color = colorMap.get(name) ?? '#334155';
+                          return (
+                            <CommandItem
+                              key={name}
+                              value={formatOriginBranch(name)}
+                              onSelect={() => toggleChip(name)}
+                              className="cursor-pointer gap-2 py-1.5 font-mono text-xs [&>svg:last-child]:hidden"
+                            >
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                  isSelected
+                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {isSelected && <Check className="h-3 w-3" />}
+                              </span>
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: color }}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-slate-900">
+                                {formatOriginBranch(name)}
+                              </span>
+                              {coreTrunks.includes(name) && (
+                                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600">
+                                  Trunk
+                                </span>
+                              )}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    )}
+
+                    {trunkBranchOptions.length > 0 && otherBranchOptions.length > 0 && (
+                      <CommandSeparator />
+                    )}
+
+                    {otherBranchOptions.length > 0 && (
+                      <CommandGroup heading="Feature, Fix & Chore Branches">
+                        {otherBranchOptions.map((name) => {
+                          const isSelected = selectedSet.has(name);
+                          const color = colorMap.get(name) ?? '#334155';
+                          return (
+                            <CommandItem
+                              key={name}
+                              value={formatOriginBranch(name)}
+                              onSelect={() => toggleChip(name)}
+                              className="cursor-pointer gap-2 py-1.5 font-mono text-xs [&>svg:last-child]:hidden"
+                            >
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                  isSelected
+                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {isSelected && <Check className="h-3 w-3" />}
+                              </span>
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: color }}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-slate-900">
+                                {formatOriginBranch(name)}
+                              </span>
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    )}
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Preset Selection Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               onClick={() => {
                 onChangeBranchFilter('ALL');
                 setSelectedChips(coreTrunks);
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+              className="h-7 border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 shadow-none hover:bg-slate-100"
               title="Core release and integration trunks"
             >
               Trunks ({coreTrunks.length})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               onClick={() => {
                 onChangeBranchFilter('ALL');
                 setSelectedChips(
                   DEFAULT_BRANCHES.filter((n) => branchMap.has(n))
                 );
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+              className="h-7 border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 shadow-none hover:bg-slate-100"
             >
               Default ({DEFAULT_BRANCHES.filter((n) => branchMap.has(n)).length})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               onClick={addConnectedBranches}
-              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-medium text-blue-800 hover:bg-blue-100"
+              className="h-7 gap-1 border-blue-200 bg-blue-50 px-2.5 text-[11px] font-medium text-blue-800 shadow-none hover:bg-blue-100 hover:text-blue-900"
               title="Add branches that cut from or merged with your selected branches"
             >
               <Plus className="h-3 w-3" />
               <span>Add Connected</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               onClick={() => {
                 onChangeBranchFilter('ALL');
                 setSelectedChips(orderedAllBranches);
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
+              className="h-7 border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 shadow-none hover:bg-slate-100"
             >
               All ({orderedAllBranches.length})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               onClick={() => {
                 onChangeBranchFilter('ALL');
                 setSelectedChips([]);
               }}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="h-7 border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-500 shadow-none hover:bg-slate-100 hover:text-slate-800"
             >
               Clear
-            </button>
+            </Button>
           </div>
         </div>
-
-        {/* Colored Multi-Select Branch Chips */}
-        {chipsExpanded && (
-          <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pt-0.5 pr-1">
-            {visibleChips.map((name) => {
-              const isSelected = selectedSet.has(name);
-              const color = colorMap.get(name) ?? '#334155';
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => toggleChip(name)}
-                  aria-pressed={isSelected}
-                  style={{
-                    borderColor: isSelected ? color : '#E2E8F0',
-                    backgroundColor: isSelected ? '#FFFFFF' : '#F8FAFC',
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 font-mono text-[11px] transition-all ${
-                    isSelected
-                      ? 'font-semibold text-slate-950 shadow-xs'
-                      : 'font-normal text-slate-500 hover:border-slate-300 hover:text-slate-800'
-                  }`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span>{formatOriginBranch(name)}</span>
-                  {isSelected && <Check className="h-3 w-3 shrink-0" style={{ color }} />}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* 2. EDGE TYPE & ZOOM TOOLBAR */}
@@ -1223,7 +1358,7 @@ export function BranchGraph({
         <div className="flex flex-1 flex-col items-center justify-center bg-slate-50/50 p-8 text-center">
           <p className="text-sm font-semibold text-slate-800">No branches selected</p>
           <p className="mt-1 text-xs text-slate-500">
-            Select two or more colored branch chips above (such as{' '}
+            Select two or more origin branches from the dropdown above (such as{' '}
             <span className="font-mono">origin/main</span> and{' '}
             <span className="font-mono">origin/dev</span>) to display their timeline lines and
             connections.

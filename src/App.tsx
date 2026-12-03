@@ -47,9 +47,14 @@ export default function App() {
           href={graphData.meta.repoUrl}
           target="_blank"
           rel="noreferrer"
-          className="whitespace-nowrap shrink-0 font-display text-base font-bold tracking-tight text-slate-950 hover:text-blue-700 transition-colors"
+          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 font-display text-base font-bold tracking-tight text-slate-950 hover:text-blue-700 transition-colors"
         >
-          {graphData.meta.repo}
+          <img
+            src="/app-icon.png"
+            alt={`${graphData.meta.repo} icon`}
+            className="h-7 w-7 shrink-0 rounded-lg border border-slate-200/80 object-cover shadow-xs"
+          />
+          <span>{graphData.meta.repo}</span>
         </a>
 
         {/* Zone 2: Clean single-line navigation links */}
