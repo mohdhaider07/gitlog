@@ -32,6 +32,8 @@ interface GithubRepoSummary {
   id: number;
   fullName: string;
   owner: string;
+  ownerType?: string;
+  isCollaboratorOrOrg?: boolean;
   name: string;
   private: boolean;
   defaultBranch: string;
@@ -62,6 +64,8 @@ export function GithubConnectPanel({
   const [oauthConfigured, setOauthConfigured] = useState(true);
   const [callbackUrl, setCallbackUrl] = useState('');
   const [repos, setRepos] = useState<GithubRepoSummary[]>([]);
+  const [isGithubAppToken, setIsGithubAppToken] = useState(false);
+  const [repoScope, setRepoScope] = useState<'all' | 'owned' | 'collab'>('all');
   const [reposLoading, setReposLoading] = useState(false);
   const [repoSearch, setRepoSearch] = useState('');
   const [repoInput, setRepoInput] = useState('');
@@ -93,11 +97,16 @@ export function GithubConnectPanel({
         setReposLoading(true);
         const repoRes = await fetch('/api/github/repos');
         if (repoRes.ok) {
-          const body = (await repoRes.json()) as { repos: GithubRepoSummary[] };
+          const body = (await repoRes.json()) as {
+            isGithubAppToken?: boolean;
+            repos: GithubRepoSummary[];
+          };
+          setIsGithubAppToken(Boolean(body.isGithubAppToken));
           setRepos(body.repos ?? []);
         }
         setReposLoading(false);
       } else {
+        setIsGithubAppToken(false);
         setRepos([]);
       }
     } catch {
@@ -296,15 +305,27 @@ export function GithubConnectPanel({
     }
   };
 
+  const ownedCount = useMemo(
+    () => repos.filter((r) => !r.isCollaboratorOrOrg).length,
+    [repos]
+  );
+  const collabCount = useMemo(
+    () => repos.filter((r) => Boolean(r.isCollaboratorOrOrg)).length,
+    [repos]
+  );
+
   const filteredRepos = useMemo(() => {
     const q = repoSearch.trim().toLowerCase();
-    if (!q) return repos;
-    return repos.filter(
-      (r) =>
+    return repos.filter((r) => {
+      if (repoScope === 'owned' && r.isCollaboratorOrOrg) return false;
+      if (repoScope === 'collab' && !r.isCollaboratorOrOrg) return false;
+      if (!q) return true;
+      return (
         r.fullName.toLowerCase().includes(q) ||
         (r.description?.toLowerCase().includes(q) ?? false)
-    );
-  }, [repos, repoSearch]);
+      );
+    });
+  }, [repos, repoScope, repoSearch]);
 
   if (!authUser) {
     return (
@@ -510,19 +531,39 @@ export function GithubConnectPanel({
 
       {/* Connected User Repo List */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-slate-800">
-            Your GitHub Repositories ({filteredRepos.length})
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-[11px]">
+            {(
+              [
+                { id: 'all', label: `All (${repos.length})` },
+                { id: 'owned', label: `Owned (${ownedCount})` },
+                { id: 'collab', label: `Collaborator / Org (${collabCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRepoScope(tab.id)}
+                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  repoScope === tab.id
+                    ? 'bg-white text-slate-950 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={repoSearch}
               onChange={(e) => setRepoSearch(e.target.value)}
-              placeholder="Filter your repos..."
+              placeholder="Filter repos..."
               aria-label="Filter your GitHub repositories"
-              className="h-7 w-52 rounded-md border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-blue-600"
+              className="h-7 w-48 rounded-md border border-slate-200 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-blue-600"
             />
           </div>
         </div>
@@ -538,7 +579,7 @@ export function GithubConnectPanel({
               <span>Loading your repositories...</span>
             </div>
           ) : filteredRepos.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-500">
+            <div className="px-4 py-6 text-center text-xs text-slate-500">
               No matching repositories found.
             </div>
           ) : (
@@ -558,7 +599,7 @@ export function GithubConnectPanel({
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {r.private ? (
                         <Lock className="h-3 w-3 shrink-0 text-amber-600" />
                       ) : (
@@ -570,6 +611,11 @@ export function GithubConnectPanel({
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
                         {r.defaultBranch}
                       </span>
+                      {r.isCollaboratorOrOrg && (
+                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                          {r.ownerType === 'Organization' ? 'Org' : 'Collaborator'}
+                        </span>
+                      )}
                     </div>
                     {r.description && (
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
@@ -585,6 +631,15 @@ export function GithubConnectPanel({
             })
           )}
         </div>
+
+        {(isGithubAppToken || collabCount === 0) && !reposLoading && (
+          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+            <strong className="font-semibold text-slate-800">Missing a collaborator or org repo?</strong>{' '}
+            {isGithubAppToken
+              ? 'You signed in with a GitHub App token—GitHub only lists collaborator/org repos where that GitHub App is installed (or use a GitHub OAuth App / Classic PAT with repo scope to list all collaborator repos).'
+              : 'For organization repos, approve the app under GitHub Settings → Applications → Authorized OAuth Apps, or enter owner/repo directly above.'}
+          </p>
+        )}
       </section>
     </div>
   );

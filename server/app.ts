@@ -343,7 +343,7 @@ export function createApiApp(): Express {
     res.json({ connected: false });
   });
 
-  // 6. List User Repositories (authenticated via backend session cookie)
+  // 6. List User Repositories (owned, collaborator, organization, & GitHub App installations)
   app.get('/api/github/repos', async (req: Request, res: Response) => {
     const session = getSessionFromReq(req);
     if (!session) {
@@ -351,49 +351,101 @@ export function createApiApp(): Express {
       return;
     }
 
-    try {
-      const ghRes = await fetch(
-        'https://api.github.com/user/repos?sort=pushed&direction=desc&per_page=100&affiliation=owner,collaborator,organization_member',
-        {
-          headers: {
-            Accept: 'application/vnd.github+json',
-            Authorization: `Bearer ${session.accessToken}`,
-            'User-Agent': 'gsl-origin-branch-visualizer/1.0',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        }
-      );
+    interface GhRepoRaw {
+      id: number;
+      full_name: string;
+      owner: { login: string; type?: string };
+      name: string;
+      private: boolean;
+      default_branch: string;
+      pushed_at: string | null;
+      updated_at: string;
+      description: string | null;
+      html_url: string;
+    }
 
-      if (!ghRes.ok) {
-        res.status(ghRes.status).json({ error: `Failed to fetch repositories (${ghRes.status}).` });
-        return;
+    const ghHeaders = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${session.accessToken}`,
+      'User-Agent': 'gsl-origin-branch-visualizer/1.0',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+
+    try {
+      const repoById = new Map<number, GhRepoRaw>();
+      const MAX_PAGES = 5;
+
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const ghRes = await fetch(
+          `https://api.github.com/user/repos?visibility=all&affiliation=owner,collaborator,organization_member&sort=pushed&direction=desc&per_page=100&page=${page}`,
+          { headers: ghHeaders }
+        );
+
+        if (!ghRes.ok) {
+          if (page === 1) {
+            res.status(ghRes.status).json({ error: `Failed to fetch repositories (${ghRes.status}).` });
+            return;
+          }
+          break;
+        }
+
+        const pageRepos = (await ghRes.json()) as GhRepoRaw[];
+        for (const r of pageRepos) {
+          repoById.set(r.id, r);
+        }
+        if (pageRepos.length < 100) break;
       }
 
-      const rawRepos = (await ghRes.json()) as Array<{
-        id: number;
-        full_name: string;
-        owner: { login: string };
-        name: string;
-        private: boolean;
-        default_branch: string;
-        pushed_at: string | null;
-        updated_at: string;
-        description: string | null;
-        html_url: string;
-      }>;
+      // If authenticated with a GitHub App user token (ghu_*), also fetch repos from accessible installations
+      const isGithubAppToken = session.accessToken.startsWith('ghu_');
+      if (isGithubAppToken) {
+        try {
+          const instRes = await fetch('https://api.github.com/user/installations?per_page=100', {
+            headers: ghHeaders,
+          });
+          if (instRes.ok) {
+            const instBody = (await instRes.json()) as {
+              installations?: Array<{ id: number }>;
+            };
+            for (const inst of (instBody.installations ?? []).slice(0, 15)) {
+              const instReposRes = await fetch(
+                `https://api.github.com/user/installations/${inst.id}/repositories?per_page=100`,
+                { headers: ghHeaders }
+              );
+              if (!instReposRes.ok) continue;
+              const instReposBody = (await instReposRes.json()) as {
+                repositories?: GhRepoRaw[];
+              };
+              for (const r of instReposBody.repositories ?? []) {
+                repoById.set(r.id, r);
+              }
+            }
+          }
+        } catch {
+          // ignore optional installation lookup failures
+        }
+      }
 
-      res.json({
-        repos: rawRepos.map((r) => ({
+      const selfLoginLower = session.login.toLowerCase();
+      const repos = Array.from(repoById.values())
+        .map((r) => ({
           id: r.id,
           fullName: r.full_name,
           owner: r.owner.login,
+          ownerType: r.owner.type ?? 'User',
+          isCollaboratorOrOrg: r.owner.login.toLowerCase() !== selfLoginLower,
           name: r.name,
           private: r.private,
           defaultBranch: r.default_branch,
           pushedAt: r.pushed_at ?? r.updated_at,
           description: r.description,
           htmlUrl: r.html_url,
-        })),
+        }))
+        .sort((a, b) => b.pushedAt.localeCompare(a.pushedAt));
+
+      res.json({
+        isGithubAppToken,
+        repos,
       });
     } catch (err) {
       res.status(500).json({
