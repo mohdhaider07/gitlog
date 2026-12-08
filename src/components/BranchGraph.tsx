@@ -70,24 +70,11 @@ interface HoveredEventTooltip {
 
 const PRIMARY_TRUNKS = [
   'main',
+  'master',
   'dev',
+  'develop',
   'pre-release-261126',
   'pre-release-261130',
-];
-
-const DEFAULT_BRANCHES = [
-  'main',
-  'dev',
-  'pre-release-261126',
-  'pre-release-261130',
-  'feat/ewh-78-funds',
-  'feature/ewh-79-funds-subscription',
-  'feature/ewh-refactor-style',
-  'feature/ewh-174',
-  'chore/1130-ewh-174-pre-release',
-  'chore/upgrade-next-16.4.1',
-  'chore/merge-ewh-174-into-pre-release-261126',
-  'feature/ewh-142-message-center',
 ];
 
 function isLocalBranchMergeEdge(edge: {
@@ -146,9 +133,9 @@ export function BranchGraph({
   const localMergeColor = legend?.local_branch_merge?.suggestedColor ?? '#EC4899';
   const integrationColor = legend?.integration_path?.suggestedColor ?? '#F59E0B';
 
-  // Selected branches for the horizontal swimlane graph
+  // Selected branches for the horizontal swimlane graph (all active branches from current dataset)
   const [selectedChips, setSelectedChips] = useState<string[]>(() =>
-    DEFAULT_BRANCHES.filter((n) => data.branches.some((b) => b.name === n))
+    data.branches.map((b) => b.name)
   );
   const [branchPickerOpen, setBranchPickerOpen] = useState(false);
 
@@ -966,13 +953,11 @@ export function BranchGraph({
                         type="button"
                         onClick={() => {
                           onChangeBranchFilter('ALL');
-                          setSelectedChips(
-                            DEFAULT_BRANCHES.filter((n) => branchMap.has(n))
-                          );
+                          setSelectedChips(inferenceTrunks);
                         }}
                         className="rounded px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200/70"
                       >
-                        Default
+                        Inference ({inferenceTrunks.length})
                       </button>
                       <button
                         type="button"
@@ -1045,7 +1030,7 @@ export function BranchGraph({
                     )}
 
                     {otherBranchOptions.length > 0 && (
-                      <CommandGroup heading="Feature, Fix & Chore Branches">
+                      <CommandGroup heading="Topic & Refactor Branches">
                         {otherBranchOptions.map((name) => {
                           const isSelected = selectedSet.has(name);
                           const color = colorMap.get(name) ?? '#334155';
@@ -1104,13 +1089,12 @@ export function BranchGraph({
               size="xs"
               onClick={() => {
                 onChangeBranchFilter('ALL');
-                setSelectedChips(
-                  DEFAULT_BRANCHES.filter((n) => branchMap.has(n))
-                );
+                setSelectedChips(inferenceTrunks);
               }}
               className="h-7 border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 shadow-none hover:bg-slate-100"
+              title="All trunks used for ancestry inference"
             >
-              Default ({DEFAULT_BRANCHES.filter((n) => branchMap.has(n)).length})
+              Inference ({inferenceTrunks.length})
             </Button>
             <Button
               type="button"
@@ -1365,12 +1349,10 @@ export function BranchGraph({
           </p>
           <button
             type="button"
-            onClick={() =>
-              setSelectedChips(DEFAULT_BRANCHES.filter((n) => branchMap.has(n)))
-            }
+            onClick={() => setSelectedChips(orderedAllBranches)}
             className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
           >
-            Load Default Branches
+            Load All Origin Branches ({orderedAllBranches.length})
           </button>
         </div>
       ) : (

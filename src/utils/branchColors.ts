@@ -2,13 +2,12 @@ const FIXED_BRANCH_COLORS: Record<string, string> = {
   main: '#0F172A',
   'pre-release-261130': '#4F46E5',
   'pre-release-261126': '#7C3AED',
-  FAT: '#9333EA',
   dev: '#059669',
   'feature/ewh-174': '#0284C7',
   'feature/ewh-refactor-style': '#DB2777',
-  'feature/ewh-142-message-center': '#EA580C',
   'feat/ewh-78-funds': '#0891B2',
   'feature/ewh-79-funds-subscription': '#16A34A',
+  tokens: '#D97706',
 };
 
 export function buildBranchColorMap(branchNames: string[]): Map<string, string> {

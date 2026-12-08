@@ -7,7 +7,7 @@ export function formatIsoShort(iso: string | null | undefined): string {
   if (!iso) return 'Unknown';
   // Preserve original timezone offset from ISO string while formatting dd/mm/yyyy and 12-hr AM/PM time
   const match = iso.match(
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/
   );
   if (match) {
     const [, year, month, day, hourStr, minute, tz] = match;
@@ -91,3 +91,17 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+export function safeExternalUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+

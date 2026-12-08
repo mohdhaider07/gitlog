@@ -156,7 +156,7 @@ export function TimelineView({
               type="text"
               value={prSearch}
               onChange={(e) => setPrSearch(e.target.value)}
-              placeholder="Search PR # (e.g. 859) or text..."
+              placeholder="Search PR # (e.g. 825) or text..."
               aria-label="Search timeline by PR number or keyword"
               className="h-8 w-56 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-blue-600"
             />
