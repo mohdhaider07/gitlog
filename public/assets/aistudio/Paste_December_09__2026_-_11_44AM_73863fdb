@@ -1,0 +1,1499 @@
+{
+  "meta": {
+    "repo": "trynocode/superhuman",
+    "repoUrl": "https://github.com/trynocode/superhuman",
+    "remote": "origin",
+    "scope": "origin-branches-only",
+    "generatedAt": "2026-12-09T06:13:40.486Z",
+    "branchCount": 3,
+    "mergeEventCount": 8,
+    "timelineEventCount": 9,
+    "droppedNonOriginOrSelfMergeEvents": 12,
+    "notes": [
+      "Fetched dynamically via GitHub GraphQL API with bounded history pagination and REST compare fallback.",
+      "Analyzed 3/3 remote branches, 13 merged PRs, 363 commits (0 via compare fallback)."
+    ],
+    "trunksUsedForInference": [
+      "dev",
+      "main"
+    ],
+    "fieldsGuide": {
+      "branches[].parent": "Origin branch where this branch was originally checked out / forked from.",
+      "branches[].checkedOut": "Original divergence timestamp, fork commit, and unique commit count on --first-parent.",
+      "branches[].mergedInto": "Outgoing: this branch merged into another origin branch (direct_merge or pull_request_*).",
+      "branches[].receivedMerges": "Incoming: another origin branch/PR landed into this branch.",
+      "branches[].integrationPath": "Chronologically valid multi-hop path (A -> viaBranch -> thenIntoBranch with thenAt >= viaAt).",
+      "branches[].summary": "Quick parent + PR counts + integrationPath counts.",
+      "timeline": "Chronological checked_out + merged events in UTC order.",
+      "diagram.checkedOutEdges": "parent -> child checkout edges.",
+      "diagram.mergeEdges": "source -> target merge/PR edges.",
+      "*.visual": "Color/stroke hints matching meta.visualLegend."
+    },
+    "visualLegend": {
+      "checkout": {
+        "colorKey": "checkout",
+        "label": "Checked out / branched from",
+        "suggestedColor": "#3B82F6",
+        "suggestedStroke": "solid"
+      },
+      "pr_merge": {
+        "colorKey": "pr_merge",
+        "label": "Merged via Pull Request (squash)",
+        "suggestedColor": "#10B981",
+        "suggestedStroke": "solid"
+      },
+      "local_branch_merge": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed"
+      },
+      "integration_path": {
+        "colorKey": "integration_path",
+        "label": "Multi-hop path (local merge then later PR)",
+        "suggestedColor": "#F59E0B",
+        "suggestedStroke": "dotted"
+      }
+    }
+  },
+  "branches": [
+    {
+      "name": "main",
+      "ref": "origin/main",
+      "gitRef": "refs/remotes/origin/main",
+      "tip": {
+        "hash": "3f845f5d074c14dcce60f8fd18f55514fcbee58a",
+        "short": "3f845f5d",
+        "date": "2026-08-07T07:30:09Z",
+        "subject": "empty",
+        "authorName": "mohdhaider07",
+        "authorEmail": "haiderahmed12786@gmail.com",
+        "timestamp": 1786087809
+      },
+      "tipContainedIn": {
+        "dev": false,
+        "main": "self"
+      },
+      "likelyParent": {
+        "parent": "dev",
+        "parentRef": "origin/dev",
+        "relation": "first_unique_commit_after_base",
+        "mergeBase": {
+          "hash": "2cadbee40a845ad31bc29e1e6a04f3a22068d169",
+          "short": "2cadbee4",
+          "date": "2026-07-07T11:34:03Z",
+          "subject": "empty",
+          "authorName": "mohdhaider07",
+          "authorEmail": "haiderahmed12786@gmail.com",
+          "timestamp": 1783424043
+        },
+        "parentTipIsAncestorOfBranch": false,
+        "branchTipIsAncestorOfParent": false
+      },
+      "checkedOut": {
+        "approxDate": "2026-07-07T11:34:03Z",
+        "method": "first_unique_commit_after_base",
+        "fromBranch": "dev",
+        "firstUniqueCommit": {
+          "hash": "2cadbee40a845ad31bc29e1e6a04f3a22068d169",
+          "short": "2cadbee4",
+          "date": "2026-07-07T11:34:03Z",
+          "subject": "empty",
+          "authorName": "mohdhaider07",
+          "authorEmail": "haiderahmed12786@gmail.com",
+          "timestamp": 1783424043
+        },
+        "uniqueCommitCount": 7,
+        "confidence": "medium",
+        "note": "Derived from GraphQL first-parent commit history against dev; approxDate is oldest unique commit after fork base (2026-07-07T11:34:03Z)."
+      },
+      "mergedInto": [
+        {
+          "mergedAt": "2026-06-11T14:14:49Z",
+          "intoBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "1475ee707fe01d3b5392e4e9d2153d9b54564f3c",
+            "short": "1475ee70",
+            "subject": "Merge branch 'main' into dev",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'main' into dev",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        }
+      ],
+      "receivedMerges": [
+        {
+          "mergedAt": "2026-07-17T11:21:07Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "0f7e64cd722bd68b7a1277491a785dc62765668f",
+            "short": "0f7e64cd",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-20T08:36:07Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "6dca2da76b66fd2ca2d6e416c41d6403172cd874",
+            "short": "6dca2da7",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-23T04:26:56Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "add38a35e27dff2ad7dc02cdf52946451872dbaf",
+            "short": "add38a35",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-23T05:38:19Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "182754ce95bfbeea8e8acd2f4cdd0f04c4b435de",
+            "short": "182754ce",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        }
+      ],
+      "integrationPath": [],
+      "summary": {
+        "parent": "dev",
+        "approxCheckedOutAt": "2026-07-07T11:34:03Z",
+        "outgoingMergeCount": 1,
+        "outgoingPrNumbers": [],
+        "incomingMergeCount": 4,
+        "incomingPrNumbers": [],
+        "integrationPathCount": 0,
+        "integrationPathSummaries": []
+      }
+    },
+    {
+      "name": "dev",
+      "ref": "origin/dev",
+      "gitRef": "refs/remotes/origin/dev",
+      "tip": {
+        "hash": "9c0b9a49a19acbe0113cba9ed76e0dc94c225fe7",
+        "short": "9c0b9a49",
+        "date": "2026-08-07T05:59:55Z",
+        "subject": "refactor(productCard): update product card fontfamily",
+        "authorName": "faizan-trynocode",
+        "authorEmail": "faizan@trynocode.com",
+        "timestamp": 1786082395
+      },
+      "tipContainedIn": {
+        "dev": "self",
+        "main": false
+      },
+      "likelyParent": null,
+      "checkedOut": null,
+      "mergedInto": [
+        {
+          "mergedAt": "2026-05-11T08:50:34Z",
+          "intoBranch": "shop-ui",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "e6ad1987469554b2d7be82b8082352fd0a7578ee",
+            "short": "e6ad1987",
+            "subject": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-05-14T12:54:06Z",
+          "intoBranch": "shop-ui",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+            "short": "f435a674",
+            "subject": "Merge branch 'dev' into shop-ui",
+            "authorName": "faizan-trynocode"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev' into shop-ui",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-17T11:21:07Z",
+          "intoBranch": "main",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "0f7e64cd722bd68b7a1277491a785dc62765668f",
+            "short": "0f7e64cd",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-20T08:36:07Z",
+          "intoBranch": "main",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "6dca2da76b66fd2ca2d6e416c41d6403172cd874",
+            "short": "6dca2da7",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-23T04:26:56Z",
+          "intoBranch": "main",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "add38a35e27dff2ad7dc02cdf52946451872dbaf",
+            "short": "add38a35",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-07-23T05:38:19Z",
+          "intoBranch": "main",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "182754ce95bfbeea8e8acd2f4cdd0f04c4b435de",
+            "short": "182754ce",
+            "subject": "Merge branch 'dev'",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev'",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        }
+      ],
+      "receivedMerges": [
+        {
+          "mergedAt": "2026-05-14T12:54:27Z",
+          "fromBranch": "shop-ui",
+          "kind": "pull_request",
+          "mergeType": "pull_request_merge",
+          "attributionMethod": "github_pr_head_base_match",
+          "confidence": "high",
+          "commit": {
+            "hash": "1fd96f2b333017a75a4a4bb0943cd3f4b1738e71",
+            "short": "1fd96f2b",
+            "subject": "Merge pull request #7 from Trynocode-Main/shop-ui",
+            "authorName": "faizan-trynocode"
+          },
+          "pr": {
+            "numbers": [
+              7
+            ],
+            "primary": 7,
+            "url": "https://github.com/trynocode/superhuman/pull/7",
+            "headSha": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+            "headBranches": [
+              "shop-ui"
+            ]
+          },
+          "details": "Merge pull request #7 from Trynocode-Main/shop-ui",
+          "visual": {
+            "colorKey": "pr_merge",
+            "label": "Merged via Pull Request",
+            "suggestedColor": "#10B981",
+            "suggestedStroke": "solid",
+            "isLocalBranchMerge": false,
+            "isPullRequest": true
+          }
+        },
+        {
+          "mergedAt": "2026-06-11T14:14:49Z",
+          "fromBranch": "main",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "1475ee707fe01d3b5392e4e9d2153d9b54564f3c",
+            "short": "1475ee70",
+            "subject": "Merge branch 'main' into dev",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'main' into dev",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        }
+      ],
+      "integrationPath": [],
+      "summary": {
+        "parent": null,
+        "approxCheckedOutAt": null,
+        "outgoingMergeCount": 6,
+        "outgoingPrNumbers": [],
+        "incomingMergeCount": 2,
+        "incomingPrNumbers": [
+          7
+        ],
+        "integrationPathCount": 0,
+        "integrationPathSummaries": []
+      }
+    },
+    {
+      "name": "shop-ui",
+      "ref": "origin/shop-ui",
+      "gitRef": "refs/remotes/origin/shop-ui",
+      "tip": {
+        "hash": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+        "short": "f435a674",
+        "date": "2026-05-14T12:54:06Z",
+        "subject": "Merge branch 'dev' into shop-ui",
+        "authorName": "faizan-trynocode",
+        "authorEmail": "faizan@trynocode.com",
+        "timestamp": 1778763246
+      },
+      "tipContainedIn": {
+        "dev": true,
+        "main": false
+      },
+      "likelyParent": null,
+      "checkedOut": null,
+      "mergedInto": [
+        {
+          "mergedAt": "2026-05-14T12:54:27Z",
+          "intoBranch": "dev",
+          "kind": "pull_request",
+          "mergeType": "pull_request_merge",
+          "attributionMethod": "github_pr_head_base_match",
+          "confidence": "high",
+          "commit": {
+            "hash": "1fd96f2b333017a75a4a4bb0943cd3f4b1738e71",
+            "short": "1fd96f2b",
+            "subject": "Merge pull request #7 from Trynocode-Main/shop-ui",
+            "authorName": "faizan-trynocode"
+          },
+          "pr": {
+            "numbers": [
+              7
+            ],
+            "primary": 7,
+            "url": "https://github.com/trynocode/superhuman/pull/7",
+            "headSha": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+            "headBranches": [
+              "shop-ui"
+            ]
+          },
+          "details": "Merge pull request #7 from Trynocode-Main/shop-ui",
+          "visual": {
+            "colorKey": "pr_merge",
+            "label": "Merged via Pull Request",
+            "suggestedColor": "#10B981",
+            "suggestedStroke": "solid",
+            "isLocalBranchMerge": false,
+            "isPullRequest": true
+          }
+        }
+      ],
+      "receivedMerges": [
+        {
+          "mergedAt": "2026-05-11T08:50:34Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "e6ad1987469554b2d7be82b8082352fd0a7578ee",
+            "short": "e6ad1987",
+            "subject": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+            "authorName": "mohdhaider07"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        },
+        {
+          "mergedAt": "2026-05-14T12:54:06Z",
+          "fromBranch": "dev",
+          "kind": "direct_merge",
+          "mergeType": "direct_merge",
+          "attributionMethod": "second_parent_history_match",
+          "confidence": "medium",
+          "commit": {
+            "hash": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+            "short": "f435a674",
+            "subject": "Merge branch 'dev' into shop-ui",
+            "authorName": "faizan-trynocode"
+          },
+          "pr": null,
+          "details": "Merge branch 'dev' into shop-ui",
+          "visual": {
+            "colorKey": "local_branch_merge",
+            "label": "Local/direct merge between origin branches (no PR)",
+            "suggestedColor": "#EC4899",
+            "suggestedStroke": "dashed",
+            "isLocalBranchMerge": true,
+            "isPullRequest": false
+          }
+        }
+      ],
+      "integrationPath": [
+        {
+          "viaBranch": "dev",
+          "viaKind": "pull_request",
+          "viaCommit": "1fd96f2b",
+          "viaAt": "2026-05-14T12:54:27Z",
+          "thenIntoBranch": "main",
+          "thenKind": "direct_merge",
+          "thenPr": null,
+          "thenCommit": "0f7e64cd",
+          "thenAt": "2026-07-17T11:21:07Z",
+          "summary": "shop-ui -> dev -> main",
+          "visual": {
+            "colorKey": "integration_path",
+            "label": "Multi-hop path (local merge then later PR)",
+            "suggestedColor": "#F59E0B",
+            "suggestedStroke": "dotted",
+            "isLocalBranchMerge": false,
+            "isPullRequest": false,
+            "isIntegrationPath": true
+          }
+        },
+        {
+          "viaBranch": "dev",
+          "viaKind": "pull_request",
+          "viaCommit": "1fd96f2b",
+          "viaAt": "2026-05-14T12:54:27Z",
+          "thenIntoBranch": "main",
+          "thenKind": "direct_merge",
+          "thenPr": null,
+          "thenCommit": "6dca2da7",
+          "thenAt": "2026-07-20T08:36:07Z",
+          "summary": "shop-ui -> dev -> main",
+          "visual": {
+            "colorKey": "integration_path",
+            "label": "Multi-hop path (local merge then later PR)",
+            "suggestedColor": "#F59E0B",
+            "suggestedStroke": "dotted",
+            "isLocalBranchMerge": false,
+            "isPullRequest": false,
+            "isIntegrationPath": true
+          }
+        },
+        {
+          "viaBranch": "dev",
+          "viaKind": "pull_request",
+          "viaCommit": "1fd96f2b",
+          "viaAt": "2026-05-14T12:54:27Z",
+          "thenIntoBranch": "main",
+          "thenKind": "direct_merge",
+          "thenPr": null,
+          "thenCommit": "add38a35",
+          "thenAt": "2026-07-23T04:26:56Z",
+          "summary": "shop-ui -> dev -> main",
+          "visual": {
+            "colorKey": "integration_path",
+            "label": "Multi-hop path (local merge then later PR)",
+            "suggestedColor": "#F59E0B",
+            "suggestedStroke": "dotted",
+            "isLocalBranchMerge": false,
+            "isPullRequest": false,
+            "isIntegrationPath": true
+          }
+        },
+        {
+          "viaBranch": "dev",
+          "viaKind": "pull_request",
+          "viaCommit": "1fd96f2b",
+          "viaAt": "2026-05-14T12:54:27Z",
+          "thenIntoBranch": "main",
+          "thenKind": "direct_merge",
+          "thenPr": null,
+          "thenCommit": "182754ce",
+          "thenAt": "2026-07-23T05:38:19Z",
+          "summary": "shop-ui -> dev -> main",
+          "visual": {
+            "colorKey": "integration_path",
+            "label": "Multi-hop path (local merge then later PR)",
+            "suggestedColor": "#F59E0B",
+            "suggestedStroke": "dotted",
+            "isLocalBranchMerge": false,
+            "isPullRequest": false,
+            "isIntegrationPath": true
+          }
+        }
+      ],
+      "summary": {
+        "parent": null,
+        "approxCheckedOutAt": null,
+        "outgoingMergeCount": 1,
+        "outgoingPrNumbers": [
+          7
+        ],
+        "incomingMergeCount": 2,
+        "incomingPrNumbers": [],
+        "integrationPathCount": 4,
+        "integrationPathSummaries": [
+          "shop-ui -> dev -> main",
+          "shop-ui -> dev -> main",
+          "shop-ui -> dev -> main",
+          "shop-ui -> dev -> main"
+        ]
+      }
+    }
+  ],
+  "mergeEvents": [
+    {
+      "hash": "e6ad1987469554b2d7be82b8082352fd0a7578ee",
+      "short": "e6ad1987",
+      "date": "2026-05-11T08:50:34Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "shop-ui",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+      "short": "f435a674",
+      "date": "2026-05-14T12:54:06Z",
+      "authorName": "faizan-trynocode",
+      "subject": "Merge branch 'dev' into shop-ui",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "shop-ui",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "1fd96f2b333017a75a4a4bb0943cd3f4b1738e71",
+      "short": "1fd96f2b",
+      "date": "2026-05-14T12:54:27Z",
+      "authorName": "faizan-trynocode",
+      "subject": "Merge pull request #7 from Trynocode-Main/shop-ui",
+      "kind": "pull_request",
+      "mergeType": "pull_request_merge",
+      "sourceBranch": "shop-ui",
+      "targetBranch": "dev",
+      "attributionMethod": "github_pr_head_base_match",
+      "confidence": "high",
+      "prNumbers": [
+        7
+      ],
+      "primaryPr": 7,
+      "prUrl": "https://github.com/trynocode/superhuman/pull/7",
+      "prHeadSha": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+      "prHeadBranches": [
+        "shop-ui"
+      ],
+      "visual": {
+        "colorKey": "pr_merge",
+        "label": "Merged via Pull Request",
+        "suggestedColor": "#10B981",
+        "suggestedStroke": "solid",
+        "isLocalBranchMerge": false,
+        "isPullRequest": true
+      }
+    },
+    {
+      "hash": "1475ee707fe01d3b5392e4e9d2153d9b54564f3c",
+      "short": "1475ee70",
+      "date": "2026-06-11T14:14:49Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'main' into dev",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "main",
+      "targetBranch": "dev",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "0f7e64cd722bd68b7a1277491a785dc62765668f",
+      "short": "0f7e64cd",
+      "date": "2026-07-17T11:21:07Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'dev'",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "main",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "6dca2da76b66fd2ca2d6e416c41d6403172cd874",
+      "short": "6dca2da7",
+      "date": "2026-07-20T08:36:07Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'dev'",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "main",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "add38a35e27dff2ad7dc02cdf52946451872dbaf",
+      "short": "add38a35",
+      "date": "2026-07-23T04:26:56Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'dev'",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "main",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "hash": "182754ce95bfbeea8e8acd2f4cdd0f04c4b435de",
+      "short": "182754ce",
+      "date": "2026-07-23T05:38:19Z",
+      "authorName": "mohdhaider07",
+      "subject": "Merge branch 'dev'",
+      "kind": "direct_merge",
+      "mergeType": "direct_merge",
+      "sourceBranch": "dev",
+      "targetBranch": "main",
+      "attributionMethod": "second_parent_history_match",
+      "confidence": "medium",
+      "prNumbers": [],
+      "primaryPr": null,
+      "prUrl": null,
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "type": "merged",
+      "date": "2026-05-11T08:50:34Z",
+      "branch": "dev",
+      "intoBranch": "shop-ui",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/shop-ui",
+      "details": {
+        "mergedAt": "2026-05-11T08:50:34Z",
+        "intoBranch": "shop-ui",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "e6ad1987469554b2d7be82b8082352fd0a7578ee",
+          "short": "e6ad1987",
+          "subject": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-05-14T12:54:06Z",
+      "branch": "dev",
+      "intoBranch": "shop-ui",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/shop-ui",
+      "details": {
+        "mergedAt": "2026-05-14T12:54:06Z",
+        "intoBranch": "shop-ui",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+          "short": "f435a674",
+          "subject": "Merge branch 'dev' into shop-ui",
+          "authorName": "faizan-trynocode"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev' into shop-ui",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-05-14T12:54:27Z",
+      "branch": "shop-ui",
+      "intoBranch": "dev",
+      "kind": "pull_request",
+      "pr": {
+        "numbers": [
+          7
+        ],
+        "primary": 7,
+        "url": "https://github.com/trynocode/superhuman/pull/7",
+        "headSha": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+        "headBranches": [
+          "shop-ui"
+        ]
+      },
+      "summary": "origin/shop-ui merged into origin/dev (PR #7)",
+      "details": {
+        "mergedAt": "2026-05-14T12:54:27Z",
+        "intoBranch": "dev",
+        "kind": "pull_request",
+        "mergeType": "pull_request_merge",
+        "attributionMethod": "github_pr_head_base_match",
+        "confidence": "high",
+        "commit": {
+          "hash": "1fd96f2b333017a75a4a4bb0943cd3f4b1738e71",
+          "short": "1fd96f2b",
+          "subject": "Merge pull request #7 from Trynocode-Main/shop-ui",
+          "authorName": "faizan-trynocode"
+        },
+        "pr": {
+          "numbers": [
+            7
+          ],
+          "primary": 7,
+          "url": "https://github.com/trynocode/superhuman/pull/7",
+          "headSha": "f435a67495e51062d24075ad0158b2aaa4d50d9d",
+          "headBranches": [
+            "shop-ui"
+          ]
+        },
+        "details": "Merge pull request #7 from Trynocode-Main/shop-ui",
+        "visual": {
+          "colorKey": "pr_merge",
+          "label": "Merged via Pull Request",
+          "suggestedColor": "#10B981",
+          "suggestedStroke": "solid",
+          "isLocalBranchMerge": false,
+          "isPullRequest": true
+        }
+      },
+      "visual": {
+        "colorKey": "pr_merge",
+        "label": "Merged via Pull Request",
+        "suggestedColor": "#10B981",
+        "suggestedStroke": "solid",
+        "isLocalBranchMerge": false,
+        "isPullRequest": true
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-06-11T14:14:49Z",
+      "branch": "main",
+      "intoBranch": "dev",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/main merged into origin/dev",
+      "details": {
+        "mergedAt": "2026-06-11T14:14:49Z",
+        "intoBranch": "dev",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "1475ee707fe01d3b5392e4e9d2153d9b54564f3c",
+          "short": "1475ee70",
+          "subject": "Merge branch 'main' into dev",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'main' into dev",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "checked_out",
+      "date": "2026-07-07T11:34:03Z",
+      "branch": "main",
+      "fromBranch": "dev",
+      "summary": "origin/main checked out from origin/dev",
+      "details": {
+        "approxDate": "2026-07-07T11:34:03Z",
+        "method": "first_unique_commit_after_base",
+        "fromBranch": "dev",
+        "firstUniqueCommit": {
+          "hash": "2cadbee40a845ad31bc29e1e6a04f3a22068d169",
+          "short": "2cadbee4",
+          "date": "2026-07-07T11:34:03Z",
+          "subject": "empty",
+          "authorName": "mohdhaider07",
+          "authorEmail": "haiderahmed12786@gmail.com",
+          "timestamp": 1783424043
+        },
+        "uniqueCommitCount": 7,
+        "confidence": "medium",
+        "note": "Derived from GraphQL first-parent commit history against dev; approxDate is oldest unique commit after fork base (2026-07-07T11:34:03Z)."
+      },
+      "visual": {
+        "colorKey": "checkout",
+        "label": "Checked out / branched from",
+        "suggestedColor": "#3B82F6",
+        "suggestedStroke": "solid",
+        "isLocalBranchMerge": false,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-07-17T11:21:07Z",
+      "branch": "dev",
+      "intoBranch": "main",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/main",
+      "details": {
+        "mergedAt": "2026-07-17T11:21:07Z",
+        "intoBranch": "main",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "0f7e64cd722bd68b7a1277491a785dc62765668f",
+          "short": "0f7e64cd",
+          "subject": "Merge branch 'dev'",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev'",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-07-20T08:36:07Z",
+      "branch": "dev",
+      "intoBranch": "main",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/main",
+      "details": {
+        "mergedAt": "2026-07-20T08:36:07Z",
+        "intoBranch": "main",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "6dca2da76b66fd2ca2d6e416c41d6403172cd874",
+          "short": "6dca2da7",
+          "subject": "Merge branch 'dev'",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev'",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-07-23T04:26:56Z",
+      "branch": "dev",
+      "intoBranch": "main",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/main",
+      "details": {
+        "mergedAt": "2026-07-23T04:26:56Z",
+        "intoBranch": "main",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "add38a35e27dff2ad7dc02cdf52946451872dbaf",
+          "short": "add38a35",
+          "subject": "Merge branch 'dev'",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev'",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    },
+    {
+      "type": "merged",
+      "date": "2026-07-23T05:38:19Z",
+      "branch": "dev",
+      "intoBranch": "main",
+      "kind": "direct_merge",
+      "pr": null,
+      "summary": "origin/dev merged into origin/main",
+      "details": {
+        "mergedAt": "2026-07-23T05:38:19Z",
+        "intoBranch": "main",
+        "kind": "direct_merge",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "confidence": "medium",
+        "commit": {
+          "hash": "182754ce95bfbeea8e8acd2f4cdd0f04c4b435de",
+          "short": "182754ce",
+          "subject": "Merge branch 'dev'",
+          "authorName": "mohdhaider07"
+        },
+        "pr": null,
+        "details": "Merge branch 'dev'",
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      "visual": {
+        "colorKey": "local_branch_merge",
+        "label": "Local/direct merge between origin branches (no PR)",
+        "suggestedColor": "#EC4899",
+        "suggestedStroke": "dashed",
+        "isLocalBranchMerge": true,
+        "isPullRequest": false
+      }
+    }
+  ],
+  "diagram": {
+    "checkedOutEdges": [
+      {
+        "from": "dev",
+        "to": "main",
+        "type": "checked_out",
+        "checkedOutApproxDate": "2026-07-07T11:34:03Z",
+        "confidence": "medium",
+        "method": "first_unique_commit_after_base",
+        "relation": "first_unique_commit_after_base",
+        "branchTipDate": "2026-08-07T07:30:09Z",
+        "mergeBase": {
+          "hash": "2cadbee40a845ad31bc29e1e6a04f3a22068d169",
+          "short": "2cadbee4",
+          "date": "2026-07-07T11:34:03Z",
+          "subject": "empty",
+          "authorName": "mohdhaider07",
+          "authorEmail": "haiderahmed12786@gmail.com",
+          "timestamp": 1783424043
+        },
+        "visual": {
+          "colorKey": "checkout",
+          "label": "Checked out / branched from",
+          "suggestedColor": "#3B82F6",
+          "suggestedStroke": "solid",
+          "isLocalBranchMerge": false,
+          "isPullRequest": false
+        }
+      }
+    ],
+    "mergeEdges": [
+      {
+        "from": "dev",
+        "to": "shop-ui",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-05-11T08:50:34Z",
+        "hash": "e6ad1987",
+        "subject": "Merge branch 'dev' of github-mohdhaider007:Trynocode-Main/superhuman …",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "dev",
+        "to": "shop-ui",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-05-14T12:54:06Z",
+        "hash": "f435a674",
+        "subject": "Merge branch 'dev' into shop-ui",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "shop-ui",
+        "to": "dev",
+        "type": "merged_into",
+        "kind": "pull_request",
+        "date": "2026-05-14T12:54:27Z",
+        "hash": "1fd96f2b",
+        "subject": "Merge pull request #7 from Trynocode-Main/shop-ui",
+        "confidence": "high",
+        "mergeType": "pull_request_merge",
+        "attributionMethod": "github_pr_head_base_match",
+        "prNumbers": [
+          7
+        ],
+        "primaryPr": 7,
+        "prUrl": "https://github.com/trynocode/superhuman/pull/7",
+        "prHeadBranches": [
+          "shop-ui"
+        ],
+        "visual": {
+          "colorKey": "pr_merge",
+          "label": "Merged via Pull Request",
+          "suggestedColor": "#10B981",
+          "suggestedStroke": "solid",
+          "isLocalBranchMerge": false,
+          "isPullRequest": true
+        }
+      },
+      {
+        "from": "main",
+        "to": "dev",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-06-11T14:14:49Z",
+        "hash": "1475ee70",
+        "subject": "Merge branch 'main' into dev",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "dev",
+        "to": "main",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-07-17T11:21:07Z",
+        "hash": "0f7e64cd",
+        "subject": "Merge branch 'dev'",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "dev",
+        "to": "main",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-07-20T08:36:07Z",
+        "hash": "6dca2da7",
+        "subject": "Merge branch 'dev'",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "dev",
+        "to": "main",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-07-23T04:26:56Z",
+        "hash": "add38a35",
+        "subject": "Merge branch 'dev'",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      },
+      {
+        "from": "dev",
+        "to": "main",
+        "type": "merged_into",
+        "kind": "direct_merge",
+        "date": "2026-07-23T05:38:19Z",
+        "hash": "182754ce",
+        "subject": "Merge branch 'dev'",
+        "confidence": "medium",
+        "mergeType": "direct_merge",
+        "attributionMethod": "second_parent_history_match",
+        "prNumbers": [],
+        "primaryPr": null,
+        "prUrl": null,
+        "visual": {
+          "colorKey": "local_branch_merge",
+          "label": "Local/direct merge between origin branches (no PR)",
+          "suggestedColor": "#EC4899",
+          "suggestedStroke": "dashed",
+          "isLocalBranchMerge": true,
+          "isPullRequest": false
+        }
+      }
+    ]
+  }
+}

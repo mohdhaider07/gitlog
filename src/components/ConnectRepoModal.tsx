@@ -488,7 +488,7 @@ export function GithubConnectPanel({
             value={repoInput}
             disabled={analyzing}
             onChange={(e) => setRepoInput(e.target.value)}
-            placeholder="e.g. Goldhorse-Capital/gsl-ewealthhub-next or https://github.com/owner/repo"
+            placeholder="e.g. owner/repo or https://github.com/owner/repo"
             className="h-9 min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-blue-600"
           />
           <button

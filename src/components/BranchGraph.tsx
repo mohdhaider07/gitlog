@@ -68,14 +68,26 @@ interface HoveredEventTooltip {
   clientY: number;
 }
 
-const PRIMARY_TRUNKS = [
+const STANDARD_TRUNKS = [
   'main',
   'master',
   'dev',
   'develop',
-  'pre-release-261126',
-  'pre-release-261130',
+  'development',
+  'staging',
+  'uat',
+  'production',
+  'prod',
 ];
+
+function getTrunkOrderRank(name: string): number {
+  const idx = STANDARD_TRUNKS.indexOf(name.toLowerCase());
+  if (idx !== -1) return idx;
+  if (/^pre-release/i.test(name)) return 20;
+  if (/^release/i.test(name)) return 21;
+  if (/^hotfix\/release/i.test(name)) return 22;
+  return -1;
+}
 
 function isLocalBranchMergeEdge(edge: {
   visual?: VisualHint;
@@ -190,24 +202,44 @@ export function BranchGraph({
     return Array.from(set);
   }, [data.branches, data.diagram.mergeEdges]);
 
-  const coreTrunks = useMemo(
-    () => PRIMARY_TRUNKS.filter((name) => branchMap.has(name)),
-    [branchMap]
-  );
-
   const inferenceTrunks = useMemo(() => {
     const raw = (data.meta.trunksUsedForInference ?? []).filter((n) => branchMap.has(n));
     return raw.slice().sort((a, b) => {
-      const ia = PRIMARY_TRUNKS.indexOf(a);
-      const ib = PRIMARY_TRUNKS.indexOf(b);
+      const ia = getTrunkOrderRank(a);
+      const ib = getTrunkOrderRank(b);
       if (ia !== -1 || ib !== -1) {
         if (ia === -1) return 1;
         if (ib === -1) return -1;
-        return ia - ib;
+        if (ia !== ib) return ia - ib;
       }
       return a.localeCompare(b);
     });
   }, [data.meta.trunksUsedForInference, branchMap]);
+
+  const coreTrunks = useMemo(() => {
+    const set = new Set<string>();
+    data.branches.forEach((b) => {
+      if (getTrunkOrderRank(b.name) !== -1) {
+        set.add(b.name);
+      }
+    });
+    inferenceTrunks.forEach((name) => {
+      const b = branchMap.get(name);
+      if (b && (!b.checkedOut || getTrunkOrderRank(name) !== -1)) {
+        set.add(name);
+      }
+    });
+    return Array.from(set).sort((a, b) => {
+      const ra = getTrunkOrderRank(a);
+      const rb = getTrunkOrderRank(b);
+      if (ra !== -1 || rb !== -1) {
+        if (ra === -1) return 1;
+        if (rb === -1) return -1;
+        if (ra !== rb) return ra - rb;
+      }
+      return a.localeCompare(b);
+    });
+  }, [data.branches, branchMap, inferenceTrunks]);
 
   // Deterministic unique color for every origin branch
   const colorMap = useMemo(() => buildBranchColorMap(allOriginNames), [allOriginNames]);
@@ -233,18 +265,18 @@ export function BranchGraph({
 
   const selectedSet = useMemo(() => new Set(selectedChips), [selectedChips]);
 
-  // Sort branches for the chip list: Primary trunks first, then other inference trunks, then alphabetically
+  // Sort branches for the chip list: Primary/core trunks first, then other inference trunks, then alphabetically
   const orderedAllBranches = useMemo(() => {
     return data.branches
       .map((b) => b.name)
       .slice()
       .sort((a, b) => {
-        const pa = PRIMARY_TRUNKS.indexOf(a);
-        const pb = PRIMARY_TRUNKS.indexOf(b);
+        const pa = getTrunkOrderRank(a);
+        const pb = getTrunkOrderRank(b);
         if (pa !== -1 || pb !== -1) {
           if (pa === -1) return 1;
           if (pb === -1) return -1;
-          return pa - pb;
+          if (pa !== pb) return pa - pb;
         }
         const ia = inferenceTrunks.indexOf(a);
         const ib = inferenceTrunks.indexOf(b);
@@ -297,12 +329,12 @@ export function BranchGraph({
   // Order the active lanes cleanly: primary trunks first, then inference trunks, then by parent & name
   const activeLanes = useMemo(() => {
     return selectedChips.slice().sort((a, b) => {
-      const pa = PRIMARY_TRUNKS.indexOf(a);
-      const pb = PRIMARY_TRUNKS.indexOf(b);
+      const pa = getTrunkOrderRank(a);
+      const pb = getTrunkOrderRank(b);
       if (pa !== -1 || pb !== -1) {
         if (pa === -1) return 1;
         if (pb === -1) return -1;
-        return pa - pb;
+        if (pa !== pb) return pa - pb;
       }
       const ia = inferenceTrunks.indexOf(a);
       const ib = inferenceTrunks.indexOf(b);
@@ -389,7 +421,7 @@ export function BranchGraph({
       return tsToX(ts);
     };
 
-    // Build dynamic month ticks across [minTs, maxTs] in dd/mm/yyyy (+08:00 repo calendar)
+    // Build dynamic UTC ticks across [minTs, maxTs] in dd/mm/yyyy
     const toDdMmYyyy = (d: Date) => {
       const dd = String(d.getUTCDate()).padStart(2, '0');
       const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
@@ -398,33 +430,48 @@ export function BranchGraph({
     };
 
     const rawTicks: { label: string; x: number }[] = [];
-    const offsetMs = 8 * 60 * 60 * 1000;
-    const minLocal = new Date(minTs + offsetMs);
-    const maxLocal = new Date(maxTs + offsetMs);
-    rawTicks.push({ label: toDdMmYyyy(minLocal), x: tsToX(minTs) });
+    const minUtc = new Date(minTs);
+    const maxUtc = new Date(maxTs);
+    rawTicks.push({ label: toDdMmYyyy(minUtc), x: tsToX(minTs) });
 
-    let curY = minLocal.getUTCFullYear();
-    let curM = minLocal.getUTCMonth() + 1;
-    if (curM > 11) {
-      curY += 1;
-      curM = 0;
-    }
-    const endY = maxLocal.getUTCFullYear();
-    const endM = maxLocal.getUTCMonth();
-    while (curY < endY || (curY === endY && curM <= endM)) {
-      const mStr = String(curM + 1).padStart(2, '0');
-      const boundaryIso = `${curY}-${mStr}-01T00:00:00+08:00`;
-      const boundaryTs = new Date(boundaryIso).getTime();
-      if (boundaryTs > minTs && boundaryTs <= maxTs) {
-        rawTicks.push({ label: `01/${mStr}/${curY}`, x: tsToX(boundaryTs) });
+    const spanDays = (maxTs - minTs) / (24 * 3600 * 1000);
+    if (spanDays < 45) {
+      // Weekly midnight-UTC ticks for shorter-lived repos
+      const firstNextDay = Date.UTC(
+        minUtc.getUTCFullYear(),
+        minUtc.getUTCMonth(),
+        minUtc.getUTCDate() + 7,
+        0,
+        0,
+        0
+      );
+      for (let t = firstNextDay; t < maxTs; t += 7 * 24 * 3600 * 1000) {
+        rawTicks.push({ label: toDdMmYyyy(new Date(t)), x: tsToX(t) });
       }
-      curM += 1;
+    } else {
+      let curY = minUtc.getUTCFullYear();
+      let curM = minUtc.getUTCMonth() + 1;
       if (curM > 11) {
         curY += 1;
         curM = 0;
       }
+      const endY = maxUtc.getUTCFullYear();
+      const endM = maxUtc.getUTCMonth();
+      while (curY < endY || (curY === endY && curM <= endM)) {
+        const mStr = String(curM + 1).padStart(2, '0');
+        const boundaryIso = `${curY}-${mStr}-01T00:00:00Z`;
+        const boundaryTs = new Date(boundaryIso).getTime();
+        if (boundaryTs > minTs && boundaryTs <= maxTs) {
+          rawTicks.push({ label: `01/${mStr}/${curY}`, x: tsToX(boundaryTs) });
+        }
+        curM += 1;
+        if (curM > 11) {
+          curY += 1;
+          curM = 0;
+        }
+      }
     }
-    rawTicks.push({ label: toDdMmYyyy(maxLocal), x: tsToX(maxTs) });
+    rawTicks.push({ label: toDdMmYyyy(maxUtc), x: tsToX(maxTs) });
 
     const ticks: { label: string; x: number }[] = [];
     rawTicks.forEach((tick, i) => {
@@ -468,12 +515,20 @@ export function BranchGraph({
       const rawXCheckout = b?.checkedOut?.approxDate ? timeToX(b.checkedOut.approxDate) : minX;
       const xCheckout = Math.min(xTip, rawXCheckout);
 
+      const earliestIso = branchTsList.reduce<string | null>((best, iso) => {
+        const t = new Date(iso).getTime();
+        if (Number.isNaN(t)) return best;
+        if (!best) return iso;
+        return t < new Date(best).getTime() ? iso : best;
+      }, null);
+
       return {
         name,
         row: idx,
         y,
         color,
         branch: b,
+        earliestIso,
         xStart: Math.min(minX, xCheckout),
         xEnd: Math.max(minX + 18, maxX),
         xCheckout,
@@ -1490,7 +1545,9 @@ export function BranchGraph({
                       <div className="mt-0.5 pl-5 font-mono text-[10px] text-slate-400 tabular-nums">
                         {lane.branch
                           ? `${formatIsoDateOnly(
-                              lane.branch.checkedOut?.approxDate ?? lane.branch.tip.date
+                              lane.branch.checkedOut?.approxDate ??
+                                lane.earliestIso ??
+                                lane.branch.tip.date
                             )} → ${formatIsoDateOnly(lane.branch.tip.date)}`
                           : ''}
                       </div>
@@ -2062,10 +2119,13 @@ export function BranchGraph({
                     ? `M ${xStub} ${yStub} Q ${stub.x - 4} ${yStub}, ${stub.x} ${y}`
                     : `M ${stub.x} ${y} Q ${stub.x + 4} ${yStub}, ${xStub} ${yStub}`;
 
+                  const isFastForward = stub.mergeType === 'fast_forward_merge';
                   const stubLabel = stub.isPr
                     ? `PR #${stub.prNumber}`
                     : isCheckout
                     ? 'Cut'
+                    : isFastForward
+                    ? `FF ${stub.hash ?? ''}`.trim()
                     : `Local ${stub.hash ?? ''}`.trim();
 
                   const shouldDrawStubText =
@@ -2098,7 +2158,9 @@ export function BranchGraph({
                           prUrl: stub.prUrl,
                           mergeType: stub.mergeType,
                           subject: stub.subject,
-                          note: stub.isLocal
+                          note: isFastForward
+                            ? 'Fast-forward merge between origin branches (no PR)'
+                            : stub.isLocal
                             ? 'Local/direct merge between origin branches (no PR)'
                             : undefined,
                           clientX: ev.clientX,

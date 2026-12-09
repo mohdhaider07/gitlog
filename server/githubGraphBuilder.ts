@@ -738,6 +738,7 @@ export async function analyzeGithubRepository(
       );
 
       const nodes = prData.repository.pullRequests.nodes;
+      let newestMergedTsOnPage: number | null = null;
       for (const pr of nodes) {
         if (!pr.mergedAt) continue;
         const mergeCommit = pr.mergeCommit ? mapGqlCommit(pr.mergeCommit) : null;
@@ -753,9 +754,19 @@ export async function analyzeGithubRepository(
           mergeCommit,
         });
         const mergedTs = new Date(pr.mergedAt).getTime();
-        if (Number.isFinite(mergedTs) && mergedTs < prCutoffTs && prPage >= 2) {
-          stopPrPagination = true;
+        if (
+          Number.isFinite(mergedTs) &&
+          (newestMergedTsOnPage === null || mergedTs > newestMergedTsOnPage)
+        ) {
+          newestMergedTsOnPage = mergedTs;
         }
+      }
+      if (
+        newestMergedTsOnPage !== null &&
+        newestMergedTsOnPage < prCutoffTs &&
+        prPage >= 2
+      ) {
+        stopPrPagination = true;
       }
 
       prCursor =
@@ -819,18 +830,30 @@ export async function analyzeGithubRepository(
       }
     }
 
-    // Walk deeper pages selectively: up to 3 pages on trunks (300 commits), 2 pages on non-trunks
-    // if they haven't reached a trunk first-parent commit yet
+    const fpReachesTrunk = (branchName: string): boolean => {
+      const seed = selectedSeeds.find((s) => s.name === branchName);
+      if (!seed) return false;
+      const seen = new Set<string>();
+      let cur: string | undefined = seed.tip.oid;
+      while (cur && !seen.has(cur)) {
+        if (trunkCommitOwnerSet.has(cur)) return true;
+        seen.add(cur);
+        cur = commitMap.get(cur)?.parents[0];
+      }
+      return false;
+    };
+
+    // Walk deeper pages selectively: up to 4 extra pages on trunks, 2 extra pages on non-trunks
+    // if their first-parent chain has not reached a trunk first-parent commit yet
     const historyCutoffTs = oldestBranchTs - 120 * 24 * 3600 * 1000;
     for (let i = 0; i < branchPendingPages.length; i++) {
       const item = branchPendingPages[i];
       const existingOids = branchHistoryOrder.get(item.name) ?? [];
-      const hitsTrunkAlready =
-        !item.isTrunk && existingOids.some((oid) => trunkCommitOwnerSet.has(oid));
+      const hitsTrunkAlready = !item.isTrunk && fpReachesTrunk(item.name);
       if (hitsTrunkAlready) continue;
 
       let cursorNext: string | null = item.endCursor;
-      const maxExtraPages = item.isTrunk ? 2 : 1;
+      const maxExtraPages = item.isTrunk ? 4 : 2;
       for (let p = 0; p < maxExtraPages && cursorNext; p++) {
         emit(
           'commits',
@@ -879,7 +902,7 @@ export async function analyzeGithubRepository(
 
         if (
           reachedCutoff ||
-          (!item.isTrunk && nodes.some((c) => trunkCommitOwnerSet.has(c.oid)))
+          (!item.isTrunk && fpReachesTrunk(item.name))
         ) {
           break;
         }
@@ -887,7 +910,7 @@ export async function analyzeGithubRepository(
       }
     }
   } else {
-    // Public unauthenticated closed PR list (up to 100)
+    // Public unauthenticated closed PR list (up to 100 most recently updated)
     emit('prs', 'Fetching closed PRs (public REST)...', 38);
     const restPrs = await githubFetchJson<
       Array<{
@@ -899,7 +922,10 @@ export async function analyzeGithubRepository(
         head: { ref: string; sha: string };
         base: { ref: string };
       }>
-    >(`https://api.github.com/repos/${owner}/${repo}/pulls?state=closed&per_page=100`, {});
+    >(
+      `https://api.github.com/repos/${owner}/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100`,
+      {}
+    );
 
     for (const pr of restPrs) {
       if (!pr.merged_at) continue;
@@ -990,8 +1016,8 @@ export async function analyzeGithubRepository(
     reachableSets.set(seed.name, reach);
   }
 
-  // Root branch (defaultBranch or main/master)
-  const rootBranchName =
+  // Initial root branch (defaultBranch or main/master); refined chronologically after FF unwind
+  let rootBranchName =
     selectedSeeds.find((s) => s.name === defaultBranch)?.name ??
     selectedSeeds.find((s) => s.name === 'main' || s.name === 'master')?.name ??
     trunksUsedForInference[0];
@@ -1030,6 +1056,7 @@ export async function analyzeGithubRepository(
       nextCommitShort?: string;
       nextCommit?: RawCommitNode;
       preMergeTrunkOid: string;
+      isTipMatch: boolean;
     }>
   >();
 
@@ -1038,8 +1065,9 @@ export async function analyzeGithubRepository(
     if (rawFp.length === 0) continue;
     const rawIdxByOid = new Map(rawFp.map((oid, idx) => [oid, idx]));
 
-    // Find any other branch whose tip lies on this trunk's raw first-parent chain and whose
-    // first-parent chain goes through a self-named merge commit ("Merge branch '<trunkName>'").
+    // Find any other branch whose tip (or fast-forwarded segment) lies on this trunk's raw
+    // first-parent chain above/at a self-named merge commit ("Merge branch '<trunkName>'")
+    // that also belongs to that other branch's first-parent history.
     const ffCuts: Array<{ ffIdx: number; mcIdx: number; secondParentOid: string; branchName: string }> = [];
     for (let mcIdx = 0; mcIdx < rawFp.length; mcIdx++) {
       const mc = commitMap.get(rawFp[mcIdx]);
@@ -1049,19 +1077,44 @@ export async function analyzeGithubRepository(
       );
       if (!selfMatch || selfMatch[1].toLowerCase() !== trunkName.toLowerCase()) continue;
 
-      const matchingBranches = selectedSeeds.filter((other) => {
-        if (other.name === trunkName) return false;
+      const matchingBranches: Array<{ name: string; ffIdx: number; isTipMatch: boolean }> = [];
+      for (const other of selectedSeeds) {
+        if (other.name === trunkName) continue;
+        const otherFpSet = firstParentSets.get(other.name);
+        if (!otherFpSet?.has(mc.oid)) continue;
+
         const tipIdx = rawIdxByOid.get(other.tip.oid);
-        if (tipIdx === undefined || tipIdx > mcIdx) return false;
-        return Boolean(firstParentSets.get(other.name)?.has(mc.oid));
-      });
+        if (tipIdx !== undefined && tipIdx <= mcIdx) {
+          matchingBranches.push({ name: other.name, ffIdx: tipIdx, isTipMatch: true });
+          continue;
+        }
+
+        // Partial fast-forward: trunk absorbed commits from other up to some ancestor of other.tip,
+        // then trunk resumed independently above ffIdx (ffIdx > 0). Only infer partial FF when
+        // the merge commit explicitly states it merged into `other` (e.g. "Merge branch 'main' into dev")
+        // so normal "git pull" commits on trunk before branching a feature are never disturbed.
+        const intoMatch = mc.messageHeadline.match(/\binto\s+(?:origin\/)?([^\s'"]+)/i);
+        if (intoMatch && intoMatch[1].toLowerCase() === other.name.toLowerCase()) {
+          let bestIdx = mcIdx;
+          for (let k = mcIdx - 1; k >= 0; k--) {
+            if (otherFpSet.has(rawFp[k])) {
+              bestIdx = k;
+            } else {
+              break;
+            }
+          }
+          if (bestIdx > 0) {
+            matchingBranches.push({ name: other.name, ffIdx: bestIdx, isTipMatch: false });
+          }
+        }
+      }
 
       if (matchingBranches.length > 0) {
         matchingBranches.sort(
-          (a, b) => (rawIdxByOid.get(a.tip.oid) ?? 0) - (rawIdxByOid.get(b.tip.oid) ?? 0)
+          (a, b) => Number(b.isTipMatch) - Number(a.isTipMatch) || a.ffIdx - b.ffIdx
         );
         const ffBranch = matchingBranches[0];
-        const ffIdx = rawIdxByOid.get(ffBranch.tip.oid)!;
+        const ffIdx = ffBranch.ffIdx;
         ffCuts.push({
           ffIdx,
           mcIdx,
@@ -1069,13 +1122,15 @@ export async function analyzeGithubRepository(
           branchName: ffBranch.name,
         });
         const nextCommitOnTrunk = ffIdx > 0 ? commitMap.get(rawFp[ffIdx - 1]) : undefined;
+        const ffCommit = commitMap.get(rawFp[ffIdx]);
         const list = fastForwardContainments.get(ffBranch.name) ?? [];
         list.push({
           intoBranch: trunkName,
-          mergedAt: nextCommitOnTrunk?.committedDate ?? ffBranch.tip.committedDate,
+          mergedAt: nextCommitOnTrunk?.committedDate ?? ffCommit?.committedDate ?? mc.committedDate,
           nextCommitShort: nextCommitOnTrunk?.oid.slice(0, 8),
           nextCommit: nextCommitOnTrunk,
           preMergeTrunkOid: mc.parents[1],
+          isTipMatch: ffBranch.isTipMatch,
         });
         fastForwardContainments.set(ffBranch.name, list);
       }
@@ -1122,6 +1177,7 @@ export async function analyzeGithubRepository(
     }
   }
 
+  const tipAlreadyAbsorbedBranches = new Set<string>();
   const MAX_COMPARE_FALLBACKS = token ? 15 : 5;
   for (let i = 0; i < Math.min(unresolvedForCompare.length, MAX_COMPARE_FALLBACKS); i++) {
     const bName = unresolvedForCompare[i];
@@ -1148,7 +1204,9 @@ export async function analyzeGithubRepository(
         // absorbed into compareTarget — NOT where the branch was originally cut.
         const tipAlreadyAbsorbed =
           cmp.ahead_by === 0 && seedObj && (mb.oid === seedObj.tip.oid || seedFpLen > 1);
-        if (!tipAlreadyAbsorbed) {
+        if (tipAlreadyAbsorbed) {
+          tipAlreadyAbsorbedBranches.add(bName);
+        } else {
           const firstUnique =
             cmp.commits && cmp.commits.length > 0
               ? mapRestCommit(cmp.commits[0])
@@ -1181,6 +1239,41 @@ export async function analyzeGithubRepository(
     }
     return best;
   };
+
+  // If defaultBranch is not main/master (e.g. "dev") and main/master shares a root base with
+  // defaultBranch while having commits as old as or older than defaultBranch's unique commits,
+  // treat main/master as the chronological root branch so main isn't marked "Cut from dev".
+  const mainOrMasterSeed = selectedSeeds.find((s) => s.name === 'main' || s.name === 'master');
+  if (mainOrMasterSeed && rootBranchName && rootBranchName !== mainOrMasterSeed.name) {
+    const mainChain = effectiveFirstParentChains.get(mainOrMasterSeed.name) ?? [];
+    const defChain = effectiveFirstParentChains.get(rootBranchName) ?? [];
+    const defSet = effectiveFirstParentSets.get(rootBranchName);
+    const mainDivIdx = mainChain.findIndex((oid) => defSet?.has(oid));
+    if (mainDivIdx > 0) {
+      const sharedOid = mainChain[mainDivIdx];
+      const defDivIdx = defChain.indexOf(sharedOid);
+      const minTsInPrefix = (chain: string[], count: number): number | null => {
+        let best: number | null = null;
+        for (let idx = 0; idx < count; idx++) {
+          const c = commitMap.get(chain[idx]);
+          if (!c) continue;
+          const ts = new Date(c.committedDate).getTime();
+          if (Number.isFinite(ts) && (best === null || ts < best)) best = ts;
+        }
+        return best;
+      };
+      const mainOldestUniqueTs = minTsInPrefix(mainChain, mainDivIdx);
+      const defOldestUniqueTs = defDivIdx > 0 ? minTsInPrefix(defChain, defDivIdx) : null;
+      const defHasHistoryBeforeBase = defDivIdx >= 0 && defDivIdx < defChain.length - 1;
+      if (
+        mainOldestUniqueTs !== null &&
+        (!defHasHistoryBeforeBase ||
+          (defOldestUniqueTs !== null && mainOldestUniqueTs <= defOldestUniqueTs + 60_000))
+      ) {
+        rootBranchName = mainOrMasterSeed.name;
+      }
+    }
+  }
 
   // Process inference trunks first (by priority), then non-trunks by earliest activity
   const parentInferenceOrder = selectedSeeds
@@ -1215,9 +1308,134 @@ export async function analyzeGithubRepository(
     return false;
   };
 
+  // Record earliest known merge activity timestamp per branch (from PRs, explicit branch merge
+  // commit messages, and fast-forward unwinds) so checkout inference can never place "Cut"
+  // after a branch already participated in merge events.
+  const earliestKnownMergeTs = new Map<string, number>();
+  const bumpKnownMergeTs = (branchName: string, iso: string | null | undefined) => {
+    if (!iso || !selectedNamesSet.has(branchName)) return;
+    const ts = new Date(iso).getTime();
+    if (!Number.isFinite(ts)) return;
+    const prev = earliestKnownMergeTs.get(branchName);
+    if (prev === undefined || ts < prev) {
+      earliestKnownMergeTs.set(branchName, ts);
+    }
+  };
+
+  // Also track which branches merged INTO each branch (via PRs, FF containments, or 2nd-parent merges)
+  // so a branch that merged a child topic branch cannot mistake that child for its own Cut parent.
+  const branchesMergedIntoMap = new Map<string, Set<string>>();
+  const markMergedInto = (targetBranch: string, sourceBranch: string) => {
+    if (!targetBranch || !sourceBranch || targetBranch === sourceBranch) return;
+    let set = branchesMergedIntoMap.get(targetBranch);
+    if (!set) {
+      set = new Set<string>();
+      branchesMergedIntoMap.set(targetBranch, set);
+    }
+    set.add(sourceBranch);
+  };
+
+  for (const pr of mergedPrs) {
+    if (
+      pr.headRefName !== pr.baseRefName &&
+      selectedNamesSet.has(pr.headRefName) &&
+      selectedNamesSet.has(pr.baseRefName)
+    ) {
+      const headTipOid = selectedSeeds.find((s) => s.name === pr.headRefName)?.tip.oid;
+      const headFpSet = effectiveFirstParentSets.get(pr.headRefName);
+      const baseFpSet = effectiveFirstParentSets.get(pr.baseRefName);
+      const absorbedIntoSelfFp = Boolean(
+        pr.mergeCommit?.oid &&
+          headFpSet?.has(pr.mergeCommit.oid) &&
+          pr.mergeCommit.oid !== headTipOid
+      );
+      const headMatchesLive = Boolean(
+        pr.headRefOid &&
+          !absorbedIntoSelfFp &&
+          (pr.headRefOid === headTipOid ||
+            (headFpSet?.has(pr.headRefOid) &&
+              !(baseFpSet?.has(pr.headRefOid) && !isTrunkName(pr.headRefName, defaultBranch))))
+      );
+      const baseMatchesLive =
+        Boolean(pr.mergeCommit?.oid && reachableSets.get(pr.baseRefName)?.has(pr.mergeCommit.oid));
+      if (headMatchesLive) {
+        bumpKnownMergeTs(pr.headRefName, pr.mergedAt);
+        markMergedInto(pr.baseRefName, pr.headRefName);
+      }
+      if (baseMatchesLive) {
+        bumpKnownMergeTs(pr.baseRefName, pr.mergedAt);
+      }
+    }
+  }
+  for (const [src, ffList] of fastForwardContainments.entries()) {
+    for (const ff of ffList) {
+      bumpKnownMergeTs(src, ff.mergedAt);
+      bumpKnownMergeTs(ff.intoBranch, ff.mergedAt);
+      markMergedInto(ff.intoBranch, src);
+    }
+  }
+  for (const seed of selectedSeeds) {
+    const chain = effectiveFirstParentChains.get(seed.name) ?? [];
+    for (const oid of chain) {
+      const c = commitMap.get(oid);
+      if (!c || c.parents.length < 2) continue;
+      const msgMatch =
+        c.messageHeadline.match(
+          /Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/i
+        ) ??
+        c.messageHeadline.match(
+          /Merge pull request #\d+ from [^/\s]+\/([^\s]+)/i
+        );
+      if (msgMatch && selectedNamesSet.has(msgMatch[1]) && msgMatch[1] !== seed.name) {
+        const target = msgMatch[1];
+        const targetTipOid = selectedSeeds.find((s) => s.name === target)?.tip.oid;
+        const targetFpSet = effectiveFirstParentSets.get(target);
+        const targetIsTrunk = isTrunkName(target, defaultBranch);
+        const absorbedIntoTargetSelfFp = Boolean(
+          targetFpSet?.has(c.oid) && c.oid !== targetTipOid
+        );
+        const targetHasSecondParentLive = Boolean(
+          !absorbedIntoTargetSelfFp &&
+            (c.parents[1] === targetTipOid || targetFpSet?.has(c.parents[1]))
+        );
+        if (trunksUsedForInference.includes(target) || targetHasSecondParentLive) {
+          bumpKnownMergeTs(target, c.committedDate);
+        }
+        if (!targetIsTrunk || targetHasSecondParentLive) {
+          markMergedInto(seed.name, target);
+        }
+      }
+      // Also check direct 2nd-parent tip/first-parent containment
+      for (const other of selectedSeeds) {
+        if (other.name === seed.name) continue;
+        if (
+          other.tip.oid === c.parents[1] ||
+          effectiveFirstParentSets.get(other.name)?.has(c.parents[1])
+        ) {
+          markMergedInto(seed.name, other.name);
+        }
+      }
+    }
+  }
+
   for (const seed of parentInferenceOrder) {
     const fpChain = effectiveFirstParentChains.get(seed.name) ?? [];
     const tipTs = new Date(seed.tip.committedDate).getTime();
+    const earliestMergeTs = earliestKnownMergeTs.get(seed.name);
+    const seedIsTrunk = trunksUsedForInference.includes(seed.name);
+    const seedHasTrunkAncestor =
+      seedIsTrunk &&
+      fpChain.some((fpOid, idx) =>
+        idx > 0 &&
+        selectedSeeds.some(
+          (o) =>
+            o.name !== seed.name &&
+            !createsCycle(seed.name, o.name) &&
+            trunksUsedForInference.includes(o.name) &&
+            (effectiveFirstParentSets.get(o.name)?.has(fpOid) ||
+              reachableSets.get(o.name)?.has(fpOid))
+        )
+      );
 
     const findDivergence = (mode: 'strict_fp' | 'pre_absorption' | 'unmerged_reachable') => {
       // For pre_absorption mode, compute each parent branch's history BEFORE it merged/absorbed seed.tip
@@ -1256,6 +1474,19 @@ export async function analyzeGithubRepository(
         for (const other of selectedSeeds) {
           if (other.name === seed.name) continue;
           if (createsCycle(seed.name, other.name)) continue;
+
+          const otherIsTrunk = trunksUsedForInference.includes(other.name);
+          if (seedHasTrunkAncestor && !otherIsTrunk) continue;
+
+          const mergedIntoSeed = branchesMergedIntoMap.get(seed.name)?.has(other.name) ?? false;
+          if (mergedIntoSeed) {
+            const otherAlreadyAnchored =
+              other.name === rootBranchName || branchCheckedOutMap.has(other.name);
+            const trunkDowngrade = seedIsTrunk && !otherIsTrunk;
+            if (trunkDowngrade || !otherAlreadyAnchored) {
+              continue;
+            }
+          }
 
           const otherFp = effectiveFirstParentSets.get(other.name);
           const otherReach = reachableSets.get(other.name);
@@ -1299,26 +1530,17 @@ export async function analyzeGithubRepository(
     // Tier 1: strict --first-parent ownership
     // Tier 2: pre-absorption subgraph (excludes the merge/FF that brought seed into parent)
     // Tier 3: unmerged reachableSets fallback (only when parent didn't absorb seed.tip)
-    const rawMatch =
-      findDivergence('strict_fp') ??
-      findDivergence('pre_absorption') ??
-      (compareBases.has(seed.name) ? null : findDivergence('unmerged_reachable'));
-
-    // Never accept a divergence index at the branch tip (idx === 0) when the branch has prior commits
-    const match =
-      rawMatch && !(rawMatch.divergenceIdx === 0 && fpChain.length > 1) ? rawMatch : null;
-
-    if (match) {
-      const { divergenceIdx, bestParentName, baseCommit } = match;
-      branchDivergenceIdx.set(seed.name, divergenceIdx);
-
-      const uniqueCommits = fpChain.slice(0, divergenceIdx);
+    const computeDivergenceApproxIso = (m: {
+      divergenceIdx: number;
+      bestParentName: string;
+      baseCommit: RawCommitNode | null;
+    }) => {
+      const uniqueCommits = fpChain.slice(0, m.divergenceIdx);
       const firstUniqueOid =
         uniqueCommits.length > 0 ? uniqueCommits[uniqueCommits.length - 1] : undefined;
       const firstUnique = firstUniqueOid ? commitMap.get(firstUniqueOid) ?? null : null;
-      const chosenCommit = firstUnique ?? baseCommit ?? seed.tip;
+      const chosenCommit = firstUnique ?? m.baseCommit ?? seed.tip;
 
-      // Ensure approxDate is never later than any unique commit on this branch (guards against author/rebase date skew)
       let approxIso = chosenCommit.committedDate;
       let approxTs = new Date(approxIso).getTime();
       for (const uOid of uniqueCommits) {
@@ -1335,6 +1557,42 @@ export async function analyzeGithubRepository(
         Number.isFinite(approxTs) && approxTs <= tipTs
           ? approxIso
           : seed.tip.committedDate;
+      return {
+        uniqueCommits,
+        firstUnique,
+        clampedDate,
+        clampedTs: new Date(clampedDate).getTime(),
+      };
+    };
+
+    const rawMatch =
+      findDivergence('strict_fp') ??
+      findDivergence('pre_absorption') ??
+      (compareBases.has(seed.name) ? null : findDivergence('unmerged_reachable'));
+
+    // Reject divergence at the branch tip when history exists, or after the branch already had
+    // explicit merge activity (prevents showing "Cut" in the middle of an existing branch).
+    let match =
+      rawMatch && !(rawMatch.divergenceIdx === 0 && fpChain.length > 1) ? rawMatch : null;
+    if (match && earliestMergeTs !== undefined) {
+      const preview = computeDivergenceApproxIso(match);
+      if (Number.isFinite(preview.clampedTs) && preview.clampedTs > earliestMergeTs + 60_000) {
+        match = null;
+      }
+    }
+
+    const cmpCandidate = compareBases.get(seed.name);
+    const cmpValid = Boolean(
+      cmpCandidate &&
+        (earliestMergeTs === undefined ||
+          new Date(cmpCandidate.commit.committedDate).getTime() <= earliestMergeTs + 60_000)
+    );
+
+    if (match) {
+      const { divergenceIdx, bestParentName } = match;
+      branchDivergenceIdx.set(seed.name, divergenceIdx);
+
+      const { uniqueCommits, firstUnique, clampedDate } = computeDivergenceApproxIso(match);
 
       branchCheckedOutMap.set(seed.name, {
         approxDate: clampedDate,
@@ -1347,8 +1605,8 @@ export async function analyzeGithubRepository(
           ? `Derived from GraphQL first-parent commit history against ${bestParentName}; approxDate is oldest unique commit after fork base (${clampedDate}).`
           : `Branch tip matches ${bestParentName} merge-base (${clampedDate}) with 0 unique commits.`,
       });
-    } else if (compareBases.has(seed.name)) {
-      const cmp = compareBases.get(seed.name)!;
+    } else if (cmpCandidate && cmpValid) {
+      const cmp = cmpCandidate;
       branchDivergenceIdx.set(seed.name, fpChain.length);
       const chosenTs = new Date(cmp.commit.committedDate).getTime();
       const clampedDate =
@@ -1370,13 +1628,26 @@ export async function analyzeGithubRepository(
       const oldestCommit = (oldestOid ? commitMap.get(oldestOid) : undefined) ?? seed.tip;
       const reachedIndependentRoot =
         !fpTruncated.has(seed.name) && oldestCommit.parentTotalCount === 0;
+      const hadRejectedCandidate = Boolean(
+        rawMatch || cmpCandidate || tipAlreadyAbsorbedBranches.has(seed.name)
+      );
+      const isMainOrMaster = seed.name === 'main' || seed.name === 'master';
+      const isTrunkWithMergeHistory =
+        isTrunkName(seed.name, defaultBranch) && earliestMergeTs !== undefined;
 
-      if (reachedIndependentRoot) {
-        // Full history reached an orphan/independent root commit with no common ancestor on any trunk.
-        // Do not fabricate a false "Cut from main" edge.
+      if (
+        reachedIndependentRoot ||
+        hadRejectedCandidate ||
+        isMainOrMaster ||
+        isTrunkWithMergeHistory
+      ) {
+        // Do not fabricate a false "Cut from <root>" edge when history reached an independent
+        // root, a divergence candidate was already rejected (e.g. post-merge or absorbed tip),
+        // or the branch is main/master or a trunk with established merge history.
         branchCheckedOutMap.set(seed.name, null);
       } else {
-        // History was truncated before reaching root; anchor to rootBranchName at earliest fetched commit.
+        // History was truncated before reaching root; anchor to rootBranchName at earliest fetched commit
+        // only if that commit does not post-date an earlier merge event on this branch.
         let earliestIso = oldestCommit.committedDate;
         let earliestTs = new Date(earliestIso).getTime();
         for (const oid of fpChain) {
@@ -1388,15 +1659,23 @@ export async function analyzeGithubRepository(
             earliestIso = c.committedDate;
           }
         }
-        branchCheckedOutMap.set(seed.name, {
-          approxDate: earliestIso,
-          method: 'oldest_fetched_commit_fallback',
-          fromBranch: rootBranchName,
-          firstUniqueCommit: toCommitSummary(oldestCommit),
-          uniqueCommitCount: fpChain.length,
-          confidence: 'low',
-          note: `First-parent history (${fpChain.length} commits) did not intersect another branch's pre-merge trunk; anchored to ${rootBranchName} at earliest fetched commit (${earliestIso}).`,
-        });
+        if (
+          earliestMergeTs !== undefined &&
+          Number.isFinite(earliestTs) &&
+          earliestTs > earliestMergeTs + 60_000
+        ) {
+          branchCheckedOutMap.set(seed.name, null);
+        } else {
+          branchCheckedOutMap.set(seed.name, {
+            approxDate: earliestIso,
+            method: 'oldest_fetched_commit_fallback',
+            fromBranch: rootBranchName,
+            firstUniqueCommit: toCommitSummary(oldestCommit),
+            uniqueCommitCount: fpChain.length,
+            confidence: 'low',
+            note: `First-parent history (${fpChain.length} commits) did not intersect another branch's pre-merge trunk; anchored to ${rootBranchName} at earliest fetched commit (${earliestIso}).`,
+          });
+        }
       }
     } else {
       branchDivergenceIdx.set(seed.name, fpChain.length);
@@ -1411,6 +1690,20 @@ export async function analyzeGithubRepository(
   const seenMergeKey = new Set<string>();
   let droppedNonOriginOrSelf = 0;
 
+  const isCommitOwnedByLiveBranch = (branchName: string, oid: string | null | undefined): boolean => {
+    if (!oid) return false;
+    const fpChain = effectiveFirstParentChains.get(branchName) ?? [];
+    const divIdx = branchDivergenceIdx.get(branchName) ?? fpChain.length;
+    const ownFpSet = new Set(fpChain.slice(0, divIdx));
+    if (ownFpSet.has(oid)) return true;
+    if (!reachableSets.get(branchName)?.has(oid)) return false;
+    const inheritedBaseOid = fpChain[divIdx];
+    if (inheritedBaseOid && getCommitSubgraph(inheritedBaseOid).has(oid)) {
+      return false;
+    }
+    return true;
+  };
+
   for (const pr of mergedPrs) {
     if (pr.headRefName === pr.baseRefName) {
       droppedNonOriginOrSelf++;
@@ -1419,6 +1712,33 @@ export async function analyzeGithubRepository(
     if (!selectedNamesSet.has(pr.headRefName) || !selectedNamesSet.has(pr.baseRefName)) {
       droppedNonOriginOrSelf++;
       continue;
+    }
+
+    // Reused-branch-name guard: if an older PR's head SHA does not belong to the live branch's
+    // post-fork history AND the PR merged before the live branch was cut / started, do not
+    // attribute that deleted branch's PR to the newer live branch sharing its name.
+    const headHasOid = isCommitOwnedByLiveBranch(pr.headRefName, pr.headRefOid);
+    if (pr.headRefOid && !headHasOid) {
+      const mergedTs = new Date(pr.mergedAt).getTime();
+      const headCut = branchCheckedOutMap.get(pr.headRefName);
+      const headCutTs = headCut ? new Date(headCut.approxDate).getTime() : Number.NaN;
+      const headFpChain = effectiveFirstParentChains.get(pr.headRefName) ?? [];
+      let earliestHeadFpTs = Number.POSITIVE_INFINITY;
+      for (const oid of headFpChain) {
+        const c = commitMap.get(oid);
+        if (!c) continue;
+        const t = new Date(c.committedDate).getTime();
+        if (Number.isFinite(t) && t < earliestHeadFpTs) earliestHeadFpTs = t;
+      }
+      const cutPostDatesPr = Number.isFinite(headCutTs) && mergedTs < headCutTs - 60_000;
+      const historyPostDatesPr =
+        !fpTruncated.has(pr.headRefName) &&
+        Number.isFinite(earliestHeadFpTs) &&
+        mergedTs < earliestHeadFpTs - 60_000;
+      if (Number.isFinite(mergedTs) && (cutPostDatesPr || historyPostDatesPr)) {
+        droppedNonOriginOrSelf++;
+        continue;
+      }
     }
 
     const mc = pr.mergeCommit;
@@ -1486,14 +1806,31 @@ export async function analyzeGithubRepository(
 
       const firstParentOid = c.parents[0];
       const secondParentOid = c.parents[1];
+      const cTs = new Date(c.committedDate).getTime();
       let matchedSource: string | null = null;
 
-      // Check merge commit subject first ("Merge branch 'x'" / "Merge remote-tracking branch 'origin/x'")
-      const msgMatch = c.messageHeadline.match(
-        /Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/i
-      );
+      // Check merge commit subject first ("Merge branch 'x'", "Merge remote-tracking branch 'origin/x'", or "Merge pull request #N from owner/x")
+      const msgMatch =
+        c.messageHeadline.match(
+          /Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/i
+        ) ??
+        c.messageHeadline.match(
+          /Merge pull request #\d+ from [^/\s]+\/([^\s]+)/i
+        );
       if (msgMatch && selectedNamesSet.has(msgMatch[1]) && msgMatch[1] !== seed.name) {
-        matchedSource = msgMatch[1];
+        const candName = msgMatch[1];
+        const candCut = branchCheckedOutMap.get(candName);
+        const candCutTs = candCut ? new Date(candCut.approxDate).getTime() : Number.NaN;
+        const candHasSecondParent = isCommitOwnedByLiveBranch(candName, secondParentOid);
+        const isStaleReusedNameMatch =
+          !isTrunkName(candName, defaultBranch) &&
+          !candHasSecondParent &&
+          Number.isFinite(cTs) &&
+          Number.isFinite(candCutTs) &&
+          cTs < candCutTs - 60_000;
+        if (!isStaleReusedNameMatch) {
+          matchedSource = candName;
+        }
       }
 
       // Otherwise match secondParentOid against another branch's tip or effective first-parent commits
@@ -1583,15 +1920,17 @@ export async function analyzeGithubRepository(
     }
   }
 
-  // Emit fast-forward merges detected during trunk unwind when no explicit PR/direct merge exists
+  // Emit fast-forward merges detected during trunk unwind when no matching merge commit exists
   for (const [sourceBranch, ffList] of fastForwardContainments.entries()) {
     const sourceSeed = selectedSeeds.find((s) => s.name === sourceBranch);
     if (!sourceSeed) continue;
     for (const ff of ffList) {
-      const alreadyRecorded = mergeEvents.some(
-        (ev) => ev.sourceBranch === sourceBranch && ev.targetBranch === ff.intoBranch
-      );
-      if (alreadyRecorded) continue;
+      if (ff.isTipMatch) {
+        const alreadyRecorded = mergeEvents.some(
+          (ev) => ev.sourceBranch === sourceBranch && ev.targetBranch === ff.intoBranch
+        );
+        if (alreadyRecorded) continue;
+      }
 
       const refCommit = ff.nextCommit ?? sourceSeed.tip;
       const hash = refCommit.oid;
@@ -1600,9 +1939,11 @@ export async function analyzeGithubRepository(
       if (seenMergeKey.has(dedupeKey)) continue;
       seenMergeKey.add(dedupeKey);
 
-      const subject = ff.nextCommit
-        ? `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}; continued at ${short}`
-        : `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}`;
+      const subject = ff.isTipMatch
+        ? ff.nextCommit
+          ? `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}; continued at ${short}`
+          : `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}`
+        : `Fast-forward synced origin/${sourceBranch} into origin/${ff.intoBranch}; continued at ${short}`;
 
       const ev: MergeEventRecord = {
         hash,
