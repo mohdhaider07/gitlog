@@ -996,6 +996,27 @@ export async function analyzeGithubRepository(
     selectedSeeds.find((s) => s.name === 'main' || s.name === 'master')?.name ??
     trunksUsedForInference[0];
 
+  // Helper for bounded subgraph reachability (used for pre-absorption divergence and 2nd-parent merge attribution)
+  const commitReachMemo = new Map<string, Set<string>>();
+  const getCommitSubgraph = (startOid: string): Set<string> => {
+    const cachedSet = commitReachMemo.get(startOid);
+    if (cachedSet) return cachedSet;
+    const visited = new Set<string>();
+    const stack = [startOid];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const node = commitMap.get(id);
+      if (!node) continue;
+      for (const p of node.parents) {
+        if (commitMap.has(p) && !visited.has(p)) stack.push(p);
+      }
+    }
+    commitReachMemo.set(startOid, visited);
+    return visited;
+  };
+
   // Unwind fast-forwarded trunk self-merges ("Merge branch '<trunk>'..." sitting on trunk's raw
   // first-parent chain with an active branch tip on/above it) so the fast-forwarded branch's own
   // commits remain attributed to that branch rather than swallowed into the trunk's first-parent.
@@ -1003,7 +1024,13 @@ export async function analyzeGithubRepository(
   const effectiveFirstParentSets = new Map<string, Set<string>>(firstParentSets);
   const fastForwardContainments = new Map<
     string,
-    Array<{ intoBranch: string; mergedAt: string; nextCommitShort?: string }>
+    Array<{
+      intoBranch: string;
+      mergedAt: string;
+      nextCommitShort?: string;
+      nextCommit?: RawCommitNode;
+      preMergeTrunkOid: string;
+    }>
   >();
 
   for (const trunkName of trunksUsedForInference) {
@@ -1030,7 +1057,6 @@ export async function analyzeGithubRepository(
       });
 
       if (matchingBranches.length > 0) {
-        // Pick earliest (smallest tipIdx, i.e., latest fast-forward point above mc)
         matchingBranches.sort(
           (a, b) => (rawIdxByOid.get(a.tip.oid) ?? 0) - (rawIdxByOid.get(b.tip.oid) ?? 0)
         );
@@ -1048,14 +1074,14 @@ export async function analyzeGithubRepository(
           intoBranch: trunkName,
           mergedAt: nextCommitOnTrunk?.committedDate ?? ffBranch.tip.committedDate,
           nextCommitShort: nextCommitOnTrunk?.oid.slice(0, 8),
+          nextCommit: nextCommitOnTrunk,
+          preMergeTrunkOid: mc.parents[1],
         });
         fastForwardContainments.set(ffBranch.name, list);
       }
     }
 
     if (ffCuts.length > 0) {
-      // Rebuild trunk effective first-parent chain skipping the fast-forwarded segment [ffIdx..mcIdx]
-      // and following mc.parents[1] -> parents[0]
       const firstCut = ffCuts[0];
       const rebuilt: string[] = rawFp.slice(0, firstCut.ffIdx);
       const rebuiltSet = new Set<string>(rebuilt);
@@ -1065,7 +1091,6 @@ export async function analyzeGithubRepository(
         if (!c) break;
         rebuiltSet.add(cur);
         rebuilt.push(cur);
-        // Check if this walked commit is another self-merge
         if (c.parents.length >= 2 && commitMap.has(c.parents[1])) {
           const nestedSelf = c.messageHeadline.match(
             /Merge (?:remote-tracking )?branch '(?:origin\/)?([^']+)'/i
@@ -1100,6 +1125,8 @@ export async function analyzeGithubRepository(
   const MAX_COMPARE_FALLBACKS = token ? 15 : 5;
   for (let i = 0; i < Math.min(unresolvedForCompare.length, MAX_COMPARE_FALLBACKS); i++) {
     const bName = unresolvedForCompare[i];
+    const seedObj = selectedSeeds.find((s) => s.name === bName);
+    const seedFpLen = effectiveFirstParentChains.get(bName)?.length ?? 0;
     const compareTarget =
       trunksUsedForInference.find((t) => t !== bName) ?? rootBranchName;
     if (!compareTarget || compareTarget === bName) continue;
@@ -1117,16 +1144,22 @@ export async function analyzeGithubRepository(
       if (cmp.merge_base_commit) {
         const mb = mapRestCommit(cmp.merge_base_commit);
         registerCommit(mb);
-        const firstUnique =
-          cmp.commits && cmp.commits.length > 0
-            ? mapRestCommit(cmp.commits[0])
-            : mb;
-        if (cmp.commits) cmp.commits.map(mapRestCommit).forEach(registerCommit);
-        compareBases.set(bName, {
-          parent: compareTarget,
-          commit: firstUnique,
-          aheadBy: cmp.ahead_by,
-        });
+        // If ahead_by === 0 on a multi-commit branch, compare merge_base is where the branch was
+        // absorbed into compareTarget — NOT where the branch was originally cut.
+        const tipAlreadyAbsorbed =
+          cmp.ahead_by === 0 && seedObj && (mb.oid === seedObj.tip.oid || seedFpLen > 1);
+        if (!tipAlreadyAbsorbed) {
+          const firstUnique =
+            cmp.commits && cmp.commits.length > 0
+              ? mapRestCommit(cmp.commits[0])
+              : mb;
+          if (cmp.commits) cmp.commits.map(mapRestCommit).forEach(registerCommit);
+          compareBases.set(bName, {
+            parent: compareTarget,
+            commit: firstUnique,
+            aheadBy: cmp.ahead_by,
+          });
+        }
       }
     } catch {
       // ignore individual compare failures cleanly
@@ -1186,7 +1219,36 @@ export async function analyzeGithubRepository(
     const fpChain = effectiveFirstParentChains.get(seed.name) ?? [];
     const tipTs = new Date(seed.tip.committedDate).getTime();
 
-    const findDivergence = (useReachableFallback: boolean) => {
+    const findDivergence = (mode: 'strict_fp' | 'pre_absorption' | 'unmerged_reachable') => {
+      // For pre_absorption mode, compute each parent branch's history BEFORE it merged/absorbed seed.tip
+      const preAbsorptionSets = new Map<string, Set<string>>();
+      if (mode === 'pre_absorption') {
+        const ffForSeed = fastForwardContainments.get(seed.name) ?? [];
+        for (const other of selectedSeeds) {
+          if (other.name === seed.name) continue;
+          if (!reachableSets.get(other.name)?.has(seed.tip.oid)) continue;
+
+          const ffMatch = ffForSeed.find((f) => f.intoBranch === other.name);
+          if (ffMatch) {
+            preAbsorptionSets.set(other.name, getCommitSubgraph(ffMatch.preMergeTrunkOid));
+            continue;
+          }
+
+          // Walk other's effective first-parent chain to find the merge commit that absorbed seed.tip
+          const otherFpChain = effectiveFirstParentChains.get(other.name) ?? [];
+          for (const mOid of otherFpChain) {
+            const mc = commitMap.get(mOid);
+            if (!mc || mc.parents.length < 2) continue;
+            const p0Set = getCommitSubgraph(mc.parents[0]);
+            const p1Set = getCommitSubgraph(mc.parents[1]);
+            if (p1Set.has(seed.tip.oid) && !p0Set.has(seed.tip.oid)) {
+              preAbsorptionSets.set(other.name, p0Set);
+              break;
+            }
+          }
+        }
+      }
+
       for (let i = 0; i < fpChain.length; i++) {
         const oid = fpChain[i];
         const candidates: Array<{ name: string; score: number }> = [];
@@ -1197,9 +1259,17 @@ export async function analyzeGithubRepository(
 
           const otherFp = effectiveFirstParentSets.get(other.name);
           const otherReach = reachableSets.get(other.name);
-          const inSet = useReachableFallback
-            ? Boolean(otherReach?.has(oid))
-            : Boolean(otherFp?.has(oid));
+
+          let inSet = false;
+          if (mode === 'strict_fp') {
+            inSet = Boolean(otherFp?.has(oid));
+          } else if (mode === 'pre_absorption') {
+            const preSet = preAbsorptionSets.get(other.name);
+            inSet = Boolean(preSet?.has(oid));
+          } else {
+            // Only use full reachableSets when other has NOT absorbed seed.tip (avoids i=0 self-match)
+            inSet = Boolean(otherReach && !otherReach.has(seed.tip.oid) && otherReach.has(oid));
+          }
           if (!inSet) continue;
 
           const isTrunk = trunksUsedForInference.includes(other.name);
@@ -1226,9 +1296,17 @@ export async function analyzeGithubRepository(
       return null;
     };
 
-    // Tier 1: strict --first-parent ownership (ignores 2nd-parent merge pollution from branches already merged into trunk)
-    // Tier 2: reachableSets fallback only when no first-parent intersection was fetched
-    const match = findDivergence(false) ?? (compareBases.has(seed.name) ? null : findDivergence(true));
+    // Tier 1: strict --first-parent ownership
+    // Tier 2: pre-absorption subgraph (excludes the merge/FF that brought seed into parent)
+    // Tier 3: unmerged reachableSets fallback (only when parent didn't absorb seed.tip)
+    const rawMatch =
+      findDivergence('strict_fp') ??
+      findDivergence('pre_absorption') ??
+      (compareBases.has(seed.name) ? null : findDivergence('unmerged_reachable'));
+
+    // Never accept a divergence index at the branch tip (idx === 0) when the branch has prior commits
+    const match =
+      rawMatch && !(rawMatch.divergenceIdx === 0 && fpChain.length > 1) ? rawMatch : null;
 
     if (match) {
       const { divergenceIdx, bestParentName, baseCommit } = match;
@@ -1288,44 +1366,43 @@ export async function analyzeGithubRepository(
       });
     } else if (rootBranchName && seed.name !== rootBranchName) {
       branchDivergenceIdx.set(seed.name, fpChain.length);
-      // Fallback to root branch with oldest fetched commit
       const oldestOid = fpChain[fpChain.length - 1];
       const oldestCommit = (oldestOid ? commitMap.get(oldestOid) : undefined) ?? seed.tip;
-      branchCheckedOutMap.set(seed.name, {
-        approxDate: oldestCommit.committedDate,
-        method: 'oldest_fetched_commit_fallback',
-        fromBranch: rootBranchName,
-        firstUniqueCommit: toCommitSummary(oldestCommit),
-        uniqueCommitCount: fpChain.length,
-        confidence: 'low',
-        note: `History window (${fpChain.length} commits) did not intersect another branch; anchored to ${rootBranchName}.`,
-      });
+      const reachedIndependentRoot =
+        !fpTruncated.has(seed.name) && oldestCommit.parentTotalCount === 0;
+
+      if (reachedIndependentRoot) {
+        // Full history reached an orphan/independent root commit with no common ancestor on any trunk.
+        // Do not fabricate a false "Cut from main" edge.
+        branchCheckedOutMap.set(seed.name, null);
+      } else {
+        // History was truncated before reaching root; anchor to rootBranchName at earliest fetched commit.
+        let earliestIso = oldestCommit.committedDate;
+        let earliestTs = new Date(earliestIso).getTime();
+        for (const oid of fpChain) {
+          const c = commitMap.get(oid);
+          if (!c) continue;
+          const cTs = new Date(c.committedDate).getTime();
+          if (Number.isFinite(cTs) && (!Number.isFinite(earliestTs) || cTs < earliestTs)) {
+            earliestTs = cTs;
+            earliestIso = c.committedDate;
+          }
+        }
+        branchCheckedOutMap.set(seed.name, {
+          approxDate: earliestIso,
+          method: 'oldest_fetched_commit_fallback',
+          fromBranch: rootBranchName,
+          firstUniqueCommit: toCommitSummary(oldestCommit),
+          uniqueCommitCount: fpChain.length,
+          confidence: 'low',
+          note: `First-parent history (${fpChain.length} commits) did not intersect another branch's pre-merge trunk; anchored to ${rootBranchName} at earliest fetched commit (${earliestIso}).`,
+        });
+      }
     } else {
       branchDivergenceIdx.set(seed.name, fpChain.length);
       branchCheckedOutMap.set(seed.name, null);
     }
   }
-
-  // Helper for bounded subgraph reachability (used when attributing 2nd-parent merges via deleted intermediate branches)
-  const commitReachMemo = new Map<string, Set<string>>();
-  const getCommitSubgraph = (startOid: string): Set<string> => {
-    const cachedSet = commitReachMemo.get(startOid);
-    if (cachedSet) return cachedSet;
-    const visited = new Set<string>();
-    const stack = [startOid];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      if (visited.has(id)) continue;
-      visited.add(id);
-      const node = commitMap.get(id);
-      if (!node) continue;
-      for (const p of node.parents) {
-        if (commitMap.has(p) && !visited.has(p)) stack.push(p);
-      }
-    }
-    commitReachMemo.set(startOid, visited);
-    return visited;
-  };
 
   // Merge Events: 1) PR-backed merges between selected branches, 2) 2-parent direct/local merges
   const mergeEvents: MergeEventRecord[] = [];
@@ -1498,6 +1575,65 @@ export async function analyzeGithubRepository(
         confidence: 'medium',
         mergeType: 'direct_merge',
         attributionMethod: 'second_parent_history_match',
+        prNumbers: [],
+        primaryPr: null,
+        prUrl: null,
+        visual: VISUAL_HINTS.local_branch_merge,
+      });
+    }
+  }
+
+  // Emit fast-forward merges detected during trunk unwind when no explicit PR/direct merge exists
+  for (const [sourceBranch, ffList] of fastForwardContainments.entries()) {
+    const sourceSeed = selectedSeeds.find((s) => s.name === sourceBranch);
+    if (!sourceSeed) continue;
+    for (const ff of ffList) {
+      const alreadyRecorded = mergeEvents.some(
+        (ev) => ev.sourceBranch === sourceBranch && ev.targetBranch === ff.intoBranch
+      );
+      if (alreadyRecorded) continue;
+
+      const refCommit = ff.nextCommit ?? sourceSeed.tip;
+      const hash = refCommit.oid;
+      const short = hash.slice(0, 8);
+      const dedupeKey = `${hash}|${sourceBranch}|${ff.intoBranch}`;
+      if (seenMergeKey.has(dedupeKey)) continue;
+      seenMergeKey.add(dedupeKey);
+
+      const subject = ff.nextCommit
+        ? `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}; continued at ${short}`
+        : `Fast-forward merged origin/${sourceBranch} (${sourceSeed.tip.oid.slice(0, 8)}) into origin/${ff.intoBranch}`;
+
+      const ev: MergeEventRecord = {
+        hash,
+        short,
+        date: ff.mergedAt,
+        authorName: refCommit.authorName,
+        subject,
+        kind: 'direct_merge',
+        mergeType: 'fast_forward_merge',
+        sourceBranch,
+        targetBranch: ff.intoBranch,
+        attributionMethod: 'fast_forward_history_match',
+        confidence: 'medium',
+        prNumbers: [],
+        primaryPr: null,
+        prUrl: null,
+        visual: VISUAL_HINTS.local_branch_merge,
+      };
+      mergeEvents.push(ev);
+
+      mergeEdges.push({
+        from: sourceBranch,
+        to: ff.intoBranch,
+        type: 'merged_into',
+        kind: 'direct_merge',
+        date: ff.mergedAt,
+        hash: short,
+        subject,
+        confidence: 'medium',
+        mergeType: 'fast_forward_merge',
+        attributionMethod: 'fast_forward_history_match',
         prNumbers: [],
         primaryPr: null,
         prUrl: null,

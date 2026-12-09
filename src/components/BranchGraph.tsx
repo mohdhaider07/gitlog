@@ -541,7 +541,11 @@ export function BranchGraph({
       prevXs.push(x);
       pairRecentXs.set(pairKey, prevXs);
 
-      const labelText = isPr ? `PR #${edge.primaryPr}` : `Local ${edge.hash}`;
+      const labelText = isPr
+        ? `PR #${edge.primaryPr}`
+        : edge.mergeType === 'fast_forward_merge'
+        ? `FF ${edge.hash}`
+        : `Local ${edge.hash}`;
       const badgeW = Math.max(66, labelText.length * 6.6 + 16);
 
       let pathD: string;
@@ -1877,9 +1881,12 @@ export function BranchGraph({
                             prUrl: edge.prUrl,
                             mergeType: edge.mergeType ?? edge.kind,
                             subject: edge.subject,
-                            note: isLocal
-                              ? 'Local/direct merge between origin branches (no PR)'
-                              : undefined,
+                            note:
+                              edge.mergeType === 'fast_forward_merge'
+                                ? 'Fast-forward merge between origin branches (no PR)'
+                                : isLocal
+                                ? 'Local/direct merge between origin branches (no PR)'
+                                : undefined,
                             clientX: ev.clientX,
                             clientY: ev.clientY,
                           })
