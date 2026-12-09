@@ -464,8 +464,9 @@ export function BranchGraph({
       const xs = branchTsList.map((iso) => timeToX(iso));
       const minX = xs.length > 0 ? Math.min(...xs) : padLeft;
       const maxX = xs.length > 0 ? Math.max(...xs) : padLeft + 120;
-      const xCheckout = b?.checkedOut?.approxDate ? timeToX(b.checkedOut.approxDate) : minX;
       const xTip = b?.tip.date ? timeToX(b.tip.date) : maxX;
+      const rawXCheckout = b?.checkedOut?.approxDate ? timeToX(b.checkedOut.approxDate) : minX;
+      const xCheckout = Math.min(xTip, rawXCheckout);
 
       return {
         name,
@@ -473,7 +474,7 @@ export function BranchGraph({
         y,
         color,
         branch: b,
-        xStart: minX,
+        xStart: Math.min(minX, xCheckout),
         xEnd: Math.max(minX + 18, maxX),
         xCheckout,
         xTip,
