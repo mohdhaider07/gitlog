@@ -1525,6 +1525,7 @@ export async function analyzeGithubRepository(
     token
       ? 'Fetched dynamically via GitHub GraphQL API with bounded history pagination and REST compare fallback.'
       : 'Fetched via public GitHub REST API (connect GitHub OAuth or PAT for private repos and full GraphQL depth).',
+    `Analyzed ${branches.length}/${allSeeds.length} remote branches, ${mergedPrs.length} merged PRs, ${commitMap.size} commits (${compareBases.size} via compare fallback).`,
   ];
   if (totalRemoteBranches > selectedSeeds.length) {
     notes.push(

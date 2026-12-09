@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, Github, Info, Loader2, PanelRightOpen } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Github,
+  Info,
+  Loader2,
+  PanelRightOpen,
+} from 'lucide-react';
 import type { OriginBranchGraphData } from './types/branchGraph';
 import { BranchGraph } from './components/BranchGraph';
 import { TimelineView } from './components/TimelineView';
@@ -11,7 +20,7 @@ import {
   GithubConnectPanel,
   type AuthUserInfo,
 } from './components/ConnectRepoModal';
-import { formatIsoShort, safeExternalUrl } from './utils/formatters';
+import { copyToClipboard, formatIsoShort, safeExternalUrl } from './utils/formatters';
 
 type ActiveTab = 'graph' | 'timeline' | 'prs' | 'branches';
 
@@ -24,6 +33,16 @@ export default function App() {
   const [isConnectModalOpen, setIsConnectModalOpen] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [jsonCopied, setJsonCopied] = useState<boolean>(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     fetch('/api/auth/status')
@@ -197,9 +216,56 @@ export default function App() {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs text-slate-600">
-              <Info className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-              <span>Live GitHub GraphQL + REST branch divergence &amp; PR attribution.</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+              <div className="flex items-center gap-1.5">
+                <Info className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>Live GitHub GraphQL + REST branch divergence &amp; PR attribution.</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyToClipboard(JSON.stringify(graphData, null, 2));
+                    if (!ok) return;
+                    setJsonCopied(true);
+                    if (copyTimerRef.current !== null) {
+                      window.clearTimeout(copyTimerRef.current);
+                    }
+                    copyTimerRef.current = window.setTimeout(() => setJsonCopied(false), 1500);
+                  }}
+                  title="Copy full repository graph JSON to clipboard"
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    jsonCopied
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {jsonCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  <span>{jsonCopied ? 'Copied JSON' : 'Copy JSON'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const safeName = graphData.meta.repo.replace(/[^a-zA-Z0-9._-]+/g, '-');
+                    const blob = new Blob([JSON.stringify(graphData, null, 2)], {
+                      type: 'application/json',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${safeName}-branch-graph.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  }}
+                  title="Download full repository graph JSON file"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>Download JSON</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
